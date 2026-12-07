@@ -86,14 +86,14 @@ class Pep:
 
     async def confirm(self, card: Card, *, guard_ok: bool = True) -> Decision:
         """Ask whether a "yes" may confirm the card."""
-        # The PDP first checks its journal: the card was allowed and is still
-        # in time. Then the policy: the same card with the same details.
+        # The PDP first checks its journal: the card was allowed. Then the
+        # policy: the same card with the same details, before its deadline.
         return await self.decide("ConfirmCard", card, guard_ok)
 
     async def execute(self, card: Card, *, guard_ok: bool = True) -> Decision:
         """Ask whether the confirmed card may run."""
-        # The policy allows a confirmed card unless it is the session's third
-        # distinct tariff change.
+        # The policy allows a confirmed card before its deadline, unless it is
+        # the session's third distinct tariff change.
         return await self.decide("Execute", card, guard_ok)
 
     async def decide(self, action: str, card: Card, guard_ok: bool) -> Decision:

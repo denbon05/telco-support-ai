@@ -436,9 +436,9 @@ def settle_expired_card(session: Session, card: Card) -> None:
 def refuse_confirmation(session: Session, card: Card, reason: str) -> str:
     """Record the policy's refusal of a "yes" and return the reply for it."""
     if reason == PolicyReason.CONFIRMATION_EXPIRED:
-        # The card was live when read, but the PDP starts a card's lifetime
-        # a few ms before the database does: a "yes" at the very end of the
-        # lifetime gets here.
+        # The card was live when read, but the policy's deadline, counted in
+        # whole seconds from the Prepare, comes up to a second before the
+        # database's: a "yes" at the very end of the lifetime gets here.
         settle_expired_card(session, card)
         return messages.CARD_EXPIRED
     # The card stays pending: "operator" can still turn it into a ticket, and

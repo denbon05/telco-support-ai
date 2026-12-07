@@ -15,7 +15,9 @@ namespace Tel {
         guard_ok: Bool,    // verdikt guardrail-сервиса на этом ходу (fail-closed: false)
         sub: String,
         role: String,
-        scopes: Set<String>
+        scopes: Set<String>,
+        now: Long,            // the PDP's clock in seconds, stamped into every request
+        expires_at?: Long     // the card's deadline, stamped into a Prepare only
     };
 
     entity OAuthUser;

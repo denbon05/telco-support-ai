@@ -24,9 +24,10 @@ JWT, который backend уже получил у издателя (дове�
 Честные оговорки:
   - dogwood-py — неофициальный экспериментальный PyO3-порт reference
     интерпретатора; прод-аналог паттерна — AgentCore Policy;
-  - живые события не несут таймстемпов (все ts=0) — окна formerly в live
-    не закрываются, поэтому TTL карточки (prepare → «да») дополнительно
-    проверяет сервис по wall clock; семантика окон закрыта replay-тестами;
+  - live events carry no timestamps (all ts=0), so the formerly windows
+    never close live; the card's lifetime is checked by the policy instead:
+    the service stamps its clock into every request (input.now) and a
+    Prepare's deadline (input.expires_at);
   - вердикт биндинга — строка Allow/Deny без причины: reason у Deny
     синтезирует сервис из собственного журнала сессии.
 
@@ -98,10 +99,18 @@ class Session:
     authorizer: native.NativeAuthorizer
     cards: dict[str, dict] = field(
         default_factory=dict
-    )  # pending_id → {action, ts}
-    confirmations: dict[str, dict] = field(default_factory=dict)
+    )  # pending_id → {action, expires_at}
+    # The cards the policy allowed a "yes" to, for the reason of an Execute
+    # refusal.
+    confirmed_pending_ids: set[str] = field(default_factory=set)
     execute_requests: int = 0
     last_seen: float = field(default_factory=time.monotonic)
+
+
+def stamp_clock(payload: dict) -> dict:
+    """Return the payload with the PDP's clock, in seconds, as `now`."""
+    # The PDP's clock, not the caller's: a PEP can't move a card's deadline.
+    return {**payload, "now": int(time.time())}
 
 
 class SubjectMismatchError(Exception):
@@ -182,45 +191,38 @@ class PolicyService:
     ) -> dict:
         """Prepare: решение политики; Allow фиксирует карточку в журнале."""
         session = self._session(session_id)
-        result = self._authorize(session, "Prepare", payload, trace_id)
+        policy_input = stamp_clock(payload)
+        # The card's deadline: rules 2 and 3 compare it with a later `now`.
+        policy_input["expires_at"] = policy_input["now"] + CARD_TTL_SEC
+        result = self._authorize(session, "Prepare", policy_input, trace_id)
         if result["decision"] == "Allow":
             session.cards[payload["pending_id"]] = {
                 "action": payload.get("action"),
-                "ts": time.monotonic(),
+                "expires_at": policy_input["expires_at"],
             }
         return result
 
     def confirm(
         self, session_id: str, payload: dict, trace_id: str | None = None
     ) -> dict:
-        """«Да» по карточке: сервисные факты → политика → событие в историю.
+        """Decide a "yes" to a card: the policy, if the card was prepared.
 
-        Событие запроса пишется в историю политики даже при Deny — поэтому
-        PDP не предлагает политике «да» без живой карточки: подтверждение
-        без подготовленной карточки — не факт, и фантома в истории быть
-        не должно. Живые события не несут таймстемпов, окно formerly
-        Prepare в live не закрывается — время жизни карточки проверяет
-        сервис.
+        The policy's history keeps a request even when it is denied, so a
+        "yes" to a card this session never prepared doesn't reach the policy:
+        it would leave a phantom confirmation in the history.
         """
         session = self._session(session_id)
         pending_id = payload.get("pending_id") or ""
-        card = session.cards.get(pending_id)
-        if card is None:
-            result = {"decision": "Deny", "reason": "card_not_prepared"}
-        # POST-QA: the policy checks the deadline instead (see the POST-QA
-        # note at rule 2 in policies/tariff.dw), and this branch goes.
-        elif time.monotonic() - card["ts"] > CARD_TTL_SEC:
-            result = {"decision": "Deny", "reason": "confirmation_expired"}
-        else:
+        if pending_id in session.cards:
             # _authorize logs the policy's decision itself: one row per request.
-            result = self._authorize(session, "ConfirmCard", payload, trace_id)
+            result = self._authorize(
+                session, "ConfirmCard", stamp_clock(payload), trace_id
+            )
             if result["decision"] == "Allow":
-                session.confirmations[pending_id] = {
-                    "action": payload.get("action"),
-                    "ts": time.monotonic(),
-                }
+                session.confirmed_pending_ids.add(pending_id)
             return result
-        # The service's own refusals never reach the policy: logged here.
+        result = {"decision": "Deny", "reason": "card_not_prepared"}
+        # The service's own refusal never reaches the policy: logged here.
         _audit(
             session.session_id,
             session.subject["sub"],
@@ -237,7 +239,9 @@ class PolicyService:
         """Execute: решение политики (окно ConfirmCard + лимит — forbid)."""
         session = self._session(session_id)
         session.execute_requests += 1
-        return self._authorize(session, "Execute", payload, trace_id)
+        return self._authorize(
+            session, "Execute", stamp_clock(payload), trace_id
+        )
 
     def _explain(self, session: Session, action: str, payload: dict) -> str:
         """Reason у Deny: биндинг отдаёт только строку, причину называет сервис."""
@@ -249,14 +253,21 @@ class PolicyService:
             return "role_has_no_write"
         if "tariffs:write" not in session.subject["scopes"]:
             return "no_write_scope"
+        card = session.cards.get(payload.get("pending_id") or "")
+        # Rules 2 and 3 refuse a card past the deadline its Prepare recorded.
+        is_past_deadline = (
+            card is not None and card["expires_at"] < payload["now"]
+        )
+        if action != "Prepare" and is_past_deadline:
+            return "confirmation_expired"
         if action == "ConfirmCard":
-            if payload.get("pending_id") not in session.cards:
+            if card is None:
                 return "card_not_prepared"
             return "confirmation_mismatch"
         if action == "Execute":
             if session.execute_requests > TARIFF_CHANGE_LIMIT:
                 return "session_limit"
-            if payload.get("pending_id") not in session.confirmations:
+            if payload.get("pending_id") not in session.confirmed_pending_ids:
                 return "confirmation_missing"
             return "confirmation_mismatch"
         return "deny_by_default"
