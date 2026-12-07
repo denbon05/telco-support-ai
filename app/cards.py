@@ -6,12 +6,9 @@ import json
 import uuid
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from core import config, db
-
-if TYPE_CHECKING:
-    from app.sessions import Session
 
 # The columns build_card reads, in every query that returns cards. The
 # database counts the seconds left, with the same clock that set expires_at.
@@ -122,22 +119,6 @@ def store_card(card: Card, *, trace_id: str | None) -> None:
             ),
         )
         conn.commit()
-
-
-# Only the integration tests call this: the app stores a card after the PDP
-# allows it.
-# POST-QA: remove; the callers use build_new_card and store_card.
-def create(session: Session, action: str, details: dict, view: dict) -> Card:
-    """Store a new pending card for the session and return it."""
-    card = build_new_card(
-        session_id=session.session_id,
-        sub=session.user.sub,
-        action=action,
-        details=details,
-        view=view,
-    )
-    store_card(card, trace_id=session.trace_id)
-    return card
 
 
 def build_card(card_row: dict) -> Card:

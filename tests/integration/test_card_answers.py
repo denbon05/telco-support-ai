@@ -18,6 +18,7 @@ from app.permissions import Decision
 from app.sessions import Session
 from app.tools import ToolName
 from core import config, db
+from tests.integration.card_setup import store_tariff_card
 from tests.integration.stub_mcp import StubMcpPool, make_session
 from tests.integration.stub_pep import StubPep
 
@@ -48,16 +49,6 @@ AUDIT_ENTRY_FIELDS = (
 )
 SAFE = Verdict(safe=True, category=None, available=True)
 UNAVAILABLE = Verdict(safe=True, category=None, available=False)
-
-
-def create_tariff_card(session: Session) -> Card:
-    """Store a pending tariff change card for the session and return it."""
-    return cards.create(
-        session,
-        ActionKind.TARIFF_CHANGE,
-        {"tariff": "Family"},
-        {"New": "Family, €30/month"},
-    )
 
 
 def fetch_card_entries(card: Card) -> list[dict]:
@@ -132,7 +123,7 @@ def test_yes_executes_the_live_card():
     """The confirmed card goes to the action server with its own key."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "yes")
 
@@ -170,7 +161,7 @@ def test_repeated_yes_gets_the_duplicate_reply():
     """A second "yes" finds the card's key taken and executes nothing."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     answer_message(session, "yes")
 
     reply = answer_message(session, "yes")
@@ -196,7 +187,7 @@ def test_billing_duplicate_on_the_first_yes_is_an_execution():
         }
     )
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "yes")
 
@@ -219,7 +210,7 @@ def test_card_button_after_a_typed_yes_gets_the_duplicate_reply():
     """The card's key stops a second confirmation of the same card."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     answer_message(session, "yes")
 
     # The card's button still works after the typed "yes".
@@ -233,7 +224,7 @@ def test_no_to_a_confirmed_card_goes_to_the_agents():
     """Only a repeated "yes" refers to a confirmed card."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     answer_message(session, "yes")
 
     reply = answer_message(session, "no")
@@ -258,7 +249,7 @@ def test_yes_after_a_failed_execution_retries_the_card(
     """A failure leaves the card pending, so the next "yes" runs it again."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: failed_execution})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     failed_reply = answer_message(session, "yes")
     state_after_failure = fetch_card_state(card)
@@ -285,7 +276,7 @@ def test_no_rejects_the_live_card():
     """A cancelled card is closed and nothing is executed."""
     mcp_pool = StubMcpPool({})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "no, let's not")
 
@@ -299,7 +290,7 @@ def test_change_of_topic_leaves_the_card_live():
     """A question is not an answer: the agents take it, the card waits."""
     mcp_pool = StubMcpPool({})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "and when will I be charged?")
 
@@ -361,7 +352,7 @@ def test_yes_the_policy_refuses_executes_nothing(
     mcp_pool = StubMcpPool({})
     session = make_session(mcp_pool)
     session.pep = StubPep(decision_by_action)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     if has_card_expired:
         expire_card(card)
 
@@ -438,7 +429,7 @@ def test_text_check_of_the_answer_guards_the_card(
         {"ConfirmCard": Decision(allowed=False, reason="guard_not_ok")}
     )
     session.pep = stub_pep
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     stub_guardrail.verdict_by_mode[CheckMode.INPUT] = input_verdict
 
     reply = (
@@ -465,7 +456,7 @@ def test_refused_execution_leaves_the_card_pending():
         }
     )
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     refusal_reply = answer_message(session, "yes")
     state_after_refusal = fetch_card_state(card)
@@ -490,7 +481,7 @@ def test_asking_for_an_operator_turns_the_card_into_a_ticket():
     """The ticket carries what the card showed, then the card is closed."""
     mcp_pool = StubMcpPool({ToolName.CREATE_TICKET: {"ticket_id": "t_1674"}})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "get me an operator")
 
@@ -515,7 +506,7 @@ def test_failed_ticket_leaves_the_card_live():
         {ToolName.CREATE_TICKET: RuntimeError("server is down")}
     )
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     with pytest.raises(RuntimeError):
         answer_message(session, "get me an operator")
@@ -529,7 +520,7 @@ def test_ticket_without_an_id_leaves_the_card_live():
     """An answer without a ticket id is no ticket: the subscriber may retry."""
     mcp_pool = StubMcpPool({ToolName.CREATE_TICKET: {"status": "error"}})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_message(session, "get me an operator")
 
@@ -563,7 +554,7 @@ def send_new_card_replies(session: Session, card: Card) -> list[dict]:
 def test_new_live_card_is_shown(stub_guardrail):
     """The card goes to the browser, then the text that asks to answer it."""
     session = make_session(StubMcpPool({}))
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     sent_events = send_new_card_replies(session, card)
 
@@ -614,7 +605,7 @@ def test_new_card_the_turn_cannot_show_is_hidden(
 ):
     """The card isn't shown, and a press of its button finds no card."""
     session = make_session(StubMcpPool({}))
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
     if has_card_expired:
         expire_card(card)
     stub_guardrail.verdict_by_mode[CheckMode.OUTPUT] = output_verdict
@@ -634,7 +625,7 @@ def test_answer_by_card_id_is_recorded_in_the_dialogue():
     """An answer given without text is remembered as "yes" and its reply."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
-    card = create_tariff_card(session)
+    card = store_tariff_card(session)
 
     reply = answer_card(session, card.pending_id, CardAnswer.YES)
 
@@ -648,7 +639,7 @@ def test_answer_by_card_id_is_recorded_in_the_dialogue():
 def test_card_of_another_session_is_not_answered():
     """A card's id alone is not enough: it must be the session's own card."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
-    card = create_tariff_card(make_session(mcp_pool))
+    card = store_tariff_card(make_session(mcp_pool))
     other_session = make_session(mcp_pool)
 
     reply = answer_card(other_session, card.pending_id, CardAnswer.YES)
