@@ -5,9 +5,10 @@ agents. It answers subscribers' questions about their plan, charges and rules
 with links to the knowledge base, and changes a plan, service or contact only
 after the subscriber confirms a card that shows exactly what will change.
 
-[![hexlet-check](https://github.com/denbon05/llm-developer-project-445/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/denbon05/llm-developer-project-445/actions)
+[![hexlet-check](https://github.com/denbon05/telco-support-ai/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/denbon05/telco-support-ai/actions)
 
-> **Status:** ready for review. The stand, the checks, the agents, actions,
+> **Status:** accepted; being reworked into its final form (English
+> throughout, a layered layout). The stand, the checks, the agents, actions,
 > policies and the guardrail run; the end-to-end scenarios pass, and the
 > whole contour passed [acceptance](docs/reports/acceptance.md), a switch to
 > a second LLM provider included.
@@ -69,8 +70,8 @@ Prerequisites: Docker, [uv](https://docs.astral.sh/uv/), and
 chat model and the `text-embedding-embeddinggemma-300m-qat` embedding model.
 
 ```bash
-git clone https://github.com/denbon05/llm-developer-project-445.git
-cd llm-developer-project-445
+git clone https://github.com/denbon05/telco-support-ai.git
+cd telco-support-ai
 make install          # dependencies via uv
 cp .env.example .env  # set LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 make infra            # PostgreSQL + pgvector in Docker
