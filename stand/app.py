@@ -1,13 +1,13 @@
 """Стенд готового: все сервисы, которые студент НЕ пишет, одним процессом.
 
-    python stand.py            # http://127.0.0.1:8100
+    python -m stand.app        # http://127.0.0.1:8100
 
 Что внутри:
 
-  /token, /jwks.json            demo-issuer (core/issuer.py)
-  /crm/mcp /billing/mcp /kb/mcp read-MCP-серверы (services/crm|billing|kb.py)
-  /mock/...                     REST-моки CRM/Billing/Tickets (services/rest.py)
-  /                             чат-фронтенд (web/index.html) + страница оператора
+  /token, /jwks.json            demo-issuer (stand/issuer.py)
+  /crm/mcp /billing/mcp /kb/mcp read-MCP-серверы (stand/crm|billing|kb.py)
+  /mock/...                     REST-моки CRM/Billing/Tickets (stand/rest.py)
+  /                             чат-фронтенд (stand/web/index.html) + страница оператора
 
 Каждый read-MCP-сервер проверяет Bearer сам: 401 с WWW-Authenticate и
 resource_metadata ставит middleware SDK по настройкам server_auth.
@@ -28,9 +28,9 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from core import config
-from core.issuer import issuer_routes
 from core.server_auth import build_root_metadata_routes
-from services import billing, crm, kb, rest
+from stand import billing, crm, kb, rest
+from stand.issuer import issuer_routes
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 

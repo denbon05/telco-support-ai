@@ -9,8 +9,8 @@ import json
 import httpx2
 import pytest
 
-from app import guardrail_client
-from app.guardrail_client import CheckMode, Verdict
+from api.adapters import guardrail_client
+from api.adapters.guardrail_client import CheckMode, Verdict
 from core import config
 
 UNAVAILABLE = Verdict(safe=True, category=None, available=False)

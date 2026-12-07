@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import sessions
+from api import sessions
 
 
 @pytest.mark.parametrize(

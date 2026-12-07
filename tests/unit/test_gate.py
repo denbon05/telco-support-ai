@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.planner import (
+from api.agents.planner import (
     MAX_PLAN_STEPS,
     AccessMode,
     DroppedStep,

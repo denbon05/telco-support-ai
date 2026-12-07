@@ -14,7 +14,7 @@ from agents import Model, ModelResponse, ModelSettings, ModelTracing, Usage
 from agents.items import TResponseStreamEvent
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
-from app.llm_pool import (
+from api.adapters.llm_pool import (
     PRIMARY,
     SECONDARY,
     FailoverModel,

@@ -56,8 +56,8 @@ lint:
 	uv run pylint $(F)
 
 typecheck:
-	uv run basedpyright app actions core services pdp guardrail \
-		kb scripts stand.py tests/unit tests/integration tests/e2e
+	uv run basedpyright api actions core stand pdp guardrail \
+		scripts tests/unit tests/integration tests/e2e
 
 format:
 	uv run ruff check --fix-only $(F)
@@ -74,7 +74,7 @@ migrate:
 	uv run python -m core.db migrate
 
 seed:
-	uv run python -m core.seed
+	uv run python -m stand.seed
 
 # Postgres, then the five services below in one tmux session, a pane each:
 # GUARDRAIL_MODEL=1 make up passes the variable on to them.
@@ -90,10 +90,10 @@ down:
 # core/logging.py), --log-level for uvicorn's; warning hides its line per
 # HTTP request.
 stand:
-	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory stand:build_app --host 127.0.0.1 --port 8100 --log-level warning
+	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory stand.app:build_app --host 127.0.0.1 --port 8100 --log-level warning
 
 api:
-	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning
+	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn api.routes:app --host 127.0.0.1 --port 8000 --log-level warning
 
 actions:
 	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory actions.server:build_app --host 127.0.0.1 --port 8220 --log-level warning
@@ -105,7 +105,7 @@ guardrail:
 	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory guardrail.service:build_app --host 127.0.0.1 --port 8300 --log-level warning
 
 snapshot:
-	uv run python -m kb.build_snapshot
+	uv run python -m stand.kb_snapshot
 
 # Needs the stack up (make up); the tests start no service themselves.
 e2e:
@@ -124,7 +124,7 @@ compare-guardrail:
 # The trace to print: make trace T=tr_1a2b3c4d5e6f. Without T, the newest one.
 T ?=
 trace:
-	uv run python -m app.audit $(T)
+	uv run python -m api.repositories.audit $(T)
 
 reset:
 	curl -s -X POST http://127.0.0.1:8100/mock/admin/reset

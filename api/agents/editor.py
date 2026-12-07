@@ -10,8 +10,8 @@ from collections.abc import Sequence
 
 from agents import Agent
 
-from app import permissions
-from app.llm import AgentRun, build_agent
+from api.agents.llm import AgentRun, build_agent
+from api.turn import permissions
 
 # The citation marker, also in build_repair_input.
 CITATION = re.compile(r"\s*\(source:\s*([^)]+)\)")

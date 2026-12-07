@@ -4,15 +4,15 @@ import json
 
 import pytest
 
-from app.cards import Card
-from app.llm import AgentRun, ToolCall
-from app.orchestrator import (
+from api.agents.llm import AgentRun, ToolCall
+from api.agents.tools import ToolName
+from api.repositories.cards import Card
+from api.turn.orchestrator import (
     find_new_card,
     find_ticket_id,
     has_created_card,
     has_fixed_reply,
 )
-from app.tools import ToolName
 from core import config
 
 ANNA_SUB = config.USERS["anna-client"].sub

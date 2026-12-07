@@ -9,12 +9,13 @@ import json
 import pytest
 from agents import FunctionToolResult, ToolsToFinalOutputResult
 
-from app import messages, wrap
-from app.cards import Card
-from app.pep import Pep
-from app.permissions import Allowlist, Decision
-from app.sessions import Session
-from app.tools import ToolName
+from api.adapters.pep import Pep
+from api.agents import wrap
+from api.agents.tools import ToolName
+from api.repositories.cards import Card
+from api.sessions import Session
+from api.turn import messages
+from api.turn.permissions import Allowlist, Decision
 from core import config
 
 BEN_SUB = config.USERS["ben-readonly"].sub

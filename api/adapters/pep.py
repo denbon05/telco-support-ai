@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 import httpx2
 
-from app.permissions import Decision
+from api.turn.permissions import Decision
 from core import config
 from core.logging import get_logger, read_trace_id
 
 if TYPE_CHECKING:
-    from app.cards import Card
-    from core.tokens import Tokens
+    from api.adapters.tokens import Tokens
+    from api.repositories.cards import Card
 
 logger = get_logger(__name__)
 

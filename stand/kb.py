@@ -15,7 +15,7 @@ from core import db
 from core.config import RESOURCES
 from core.logging import get_logger
 from core.server_auth import make_mcp_server
-from kb.build_snapshot import QUERY_PREFIX, embed
+from stand.kb_snapshot import QUERY_PREFIX, embed
 
 logger = get_logger(__name__)
 

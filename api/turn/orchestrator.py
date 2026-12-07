@@ -19,31 +19,33 @@ from actions.contracts import (
     parse_execution_result,
     parse_ticket_result,
 )
-from app import audit, cards, guardrail_client, idempotency, messages
-from app.answers import CardAnswer, classify_card_answer
-from app.audit import AuditOutcome
-from app.cards import Card, CardState
-from app.editor import (
+from api.adapters import guardrail_client
+from api.adapters.guardrail_client import CheckMode
+from api.adapters.pep import PolicyReason
+from api.agents.editor import (
     build_editor_agent,
     build_editor_input,
     build_repair_input,
     has_citation,
     remove_unknown_citations,
 )
-from app.guardrail_client import CheckMode
-from app.llm import AgentRun, run_agent
-from app.pep import PolicyReason
-from app.planner import (
+from api.agents.llm import AgentRun, run_agent
+from api.agents.planner import (
     Plan,
     Step,
     build_planner_agent,
     propose_plan,
     restrict_plan,
 )
-from app.sessions import Session, pep_of
-from app.tools import PREPARE_TOOL_NAMES, ToolName
-from app.workers import build_worker_agents
-from app.wrap import read_denial_reason
+from api.agents.tools import PREPARE_TOOL_NAMES, ToolName
+from api.agents.workers import build_worker_agents
+from api.agents.wrap import read_denial_reason
+from api.repositories import audit, cards, idempotency
+from api.repositories.audit import AuditOutcome
+from api.repositories.cards import Card, CardState
+from api.sessions import Session, pep_of
+from api.turn import messages
+from api.turn.answers import CardAnswer, classify_card_answer
 from core.logging import get_logger, make_trace_id
 
 logger = get_logger(__name__)

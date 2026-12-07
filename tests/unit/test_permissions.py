@@ -2,9 +2,9 @@
 
 import pytest
 
-from app import permissions
-from app.permissions import Decision
-from app.tools import ToolName
+from api.agents.tools import ToolName
+from api.turn import permissions
+from api.turn.permissions import Decision
 
 ANNA_CLAIMS = {
     "sub": "u_4f2a",

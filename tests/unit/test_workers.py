@@ -2,8 +2,9 @@
 
 import pytest
 
-from app import permissions, workers
-from app.tools import ToolName
+from api.agents import workers
+from api.agents.tools import ToolName
+from api.turn import permissions
 from core import config
 
 

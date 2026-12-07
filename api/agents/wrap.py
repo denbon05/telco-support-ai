@@ -15,11 +15,16 @@ from actions.contracts import (
     parse_prepared_action,
     parse_ticket_result,
 )
-from app import audit, cards, messages, permissions, telemetry
-from app.audit import AuditOutcome
-from app.pep import PolicyReason
-from app.sessions import Session, pep_of
-from app.tools import ACTION_BY_PREPARE_TOOL, PREPARE_TOOL_NAMES, ToolName
+from api.adapters.pep import PolicyReason
+from api.agents.tools import (
+    ACTION_BY_PREPARE_TOOL,
+    PREPARE_TOOL_NAMES,
+    ToolName,
+)
+from api.repositories import audit, cards, telemetry
+from api.repositories.audit import AuditOutcome
+from api.sessions import Session, pep_of
+from api.turn import messages, permissions
 from core.logging import get_logger, shorten_for_log
 
 logger = get_logger(__name__)

@@ -14,15 +14,15 @@ from typing import TYPE_CHECKING
 
 from agents import Agent, TResponseInputItem
 
-from app import permissions
-from app.pep import Pep
+from api.adapters.mcp_client import McpPool
+from api.adapters.pep import Pep
+from api.adapters.tokens import Tokens
+from api.turn import permissions
 from core import config, db
 from core.logging import get_logger
-from core.mcpclient import McpPool
-from core.tokens import Tokens
 
 if TYPE_CHECKING:
-    from app.planner import DroppedStep
+    from api.agents.planner import DroppedStep
 
 logger = get_logger(__name__)
 

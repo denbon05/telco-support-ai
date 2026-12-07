@@ -8,8 +8,8 @@ from typing import Self
 
 from mcp.types import CallToolResult, TextContent
 
-from core import mcpclient
-from core.mcpclient import McpPool
+from api.adapters import mcp_client
+from api.adapters.mcp_client import McpPool
 
 EXPIRED_TOKEN = "expired-token"
 FRESH_TOKEN = "fresh-token"
@@ -61,7 +61,7 @@ class StubServer:
 
 def test_expired_token_is_issued_again_and_the_call_repeated(monkeypatch):
     """The caller gets the result; only the token was renewed."""
-    monkeypatch.setattr(mcpclient, "MCPServerStreamableHttp", StubServer)
+    monkeypatch.setattr(mcp_client, "MCPServerStreamableHttp", StubServer)
     tokens = StubTokens()
     pool = McpPool(tokens, resource_keys=("crm",))
 

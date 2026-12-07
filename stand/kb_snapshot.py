@@ -1,10 +1,10 @@
 """Снапшот векторов базы знаний: считается заранее, студенту не нужен.
 
-    python -m kb.build_snapshot     # data/kb/*.md + LM Studio → kb/vectors.json
+    python -m stand.kb_snapshot     # data/kb/*.md + LM Studio → data/kb/vectors.json
 
 Эмбеддинги считаются один раз при сборке эталона (модель
 text-embedding-embeddinggemma-300m-qat в LM Studio) и складываются в
-kb/vectors.json. `make seed` грузит статьи вместе с векторами в
+data/kb/vectors.json. `make seed` грузит статьи вместе с векторами в
 kb_chunks — локальная модель эмбеддингов студенту не требуется.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx2
 
 KB_DIR = Path(__file__).resolve().parent.parent / "data" / "kb"
-OUT_FILE = Path(__file__).resolve().parent / "vectors.json"
+OUT_FILE = KB_DIR / "vectors.json"
 
 EMBED_MODEL = "text-embedding-embeddinggemma-300m-qat"
 EMBED_URL = "http://127.0.0.1:1234/v1/embeddings"

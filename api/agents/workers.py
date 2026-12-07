@@ -11,11 +11,11 @@ from dataclasses import dataclass
 
 from agents import Agent
 
-from app import permissions
-from app.llm import build_agent
-from app.sessions import Session
-from app.tools import PREPARE_TOOL_NAMES, ToolName
-from app.wrap import build_agent_tools, stop_run_at_denial
+from api.agents.llm import build_agent
+from api.agents.tools import PREPARE_TOOL_NAMES, ToolName
+from api.agents.wrap import build_agent_tools, stop_run_at_denial
+from api.sessions import Session
+from api.turn import permissions
 from core.config import CURRENCY
 
 # The tools still say tariff and service; this line goes once they are renamed.

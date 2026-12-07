@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import audit, telemetry
+from api.repositories import audit, telemetry
 
 
 def do_nothing(*_args, **_kwargs) -> None:

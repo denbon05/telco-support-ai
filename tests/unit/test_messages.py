@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import messages
+from api.turn import messages
 
 
 def test_tariff_change_reply_names_both_plans_and_the_price():

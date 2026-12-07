@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from app import idempotency
+from api.repositories import idempotency
 from core import config, db
 
 ANNA_SUB = config.USERS["anna-client"].sub

@@ -9,14 +9,15 @@ import asyncio
 import pytest
 
 from actions.contracts import ActionKind
-from app import audit, cards, messages, orchestrator
-from app.answers import CardAnswer
-from app.audit import AuditOutcome
-from app.cards import Card, CardState
-from app.guardrail_client import CheckMode, Verdict
-from app.permissions import Decision
-from app.sessions import Session
-from app.tools import ToolName
+from api.adapters.guardrail_client import CheckMode, Verdict
+from api.agents.tools import ToolName
+from api.repositories import audit, cards
+from api.repositories.audit import AuditOutcome
+from api.repositories.cards import Card, CardState
+from api.sessions import Session
+from api.turn import messages, orchestrator
+from api.turn.answers import CardAnswer
+from api.turn.permissions import Decision
 from core import config, db
 from tests.integration.card_setup import store_tariff_card
 from tests.integration.stub_mcp import StubMcpPool, make_session
