@@ -7,7 +7,7 @@ import pytest
 from api.agents.llm import AgentRun, ToolCall
 from api.agents.tools import ToolName
 from api.repositories.cards import Card
-from api.turn.orchestrator import (
+from api.turn.results import (
     find_new_card,
     find_ticket_id,
     has_created_card,

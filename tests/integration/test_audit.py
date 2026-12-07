@@ -3,7 +3,7 @@
 import pytest
 
 from api.repositories import audit, telemetry
-from api.turn import orchestrator
+from api.turn import journal
 from core.logging import make_trace_id
 from pdp.service import _audit as record_policy_decision
 from tests.integration.card_setup import store_tariff_card
@@ -44,7 +44,7 @@ def test_trace_lists_a_turns_records_in_time_order():
         "tariff_change",
         "executed",
         trace_id=trace_id,
-        idempotency_key=orchestrator.build_idempotency_key(card),
+        idempotency_key=journal.build_idempotency_key(card),
     )
     audit.append(
         OTHER_SUBSCRIBER_ID,
@@ -89,7 +89,7 @@ def test_card_history_holds_every_answer_turn_whole():
     """A double "yes": the first answer's trace shows the second one's rows."""
     card_session = make_session(StubMcpPool({}))
     card = store_tariff_card(card_session)
-    key = orchestrator.build_idempotency_key(card)
+    key = journal.build_idempotency_key(card)
     telemetry.record_tool_call(
         card_session.trace_id, "prepare_tariff_change", {}, "card_created", 80
     )
