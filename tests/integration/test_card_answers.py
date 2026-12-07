@@ -106,8 +106,10 @@ def answer_in_a_turn(session: Session, message: str) -> str:
         sent_events.append(event)
 
     asyncio.run(orchestrator.run_turn(session, message, collect_event))
-    [reply_event] = sent_events
-    return reply_event["text"]
+    [reply_text] = [
+        event["text"] for event in sent_events if event["type"] == "reply"
+    ]
+    return reply_text
 
 
 def fetch_turn_entries(session: Session) -> list[tuple[str, str, str | None]]:
@@ -157,24 +159,6 @@ def test_yes_executes_the_live_card():
     }
 
 
-def test_repeated_yes_gets_the_duplicate_reply():
-    """A second "yes" finds the card's key taken and executes nothing."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
-    session = make_session(mcp_pool)
-    card = store_tariff_card(session)
-    answer_message(session, "yes")
-
-    reply = answer_message(session, "yes")
-
-    assert reply == messages.ACTION_DUPLICATE
-    # Only the first "yes" reached the action server.
-    assert len(mcp_pool.tool_calls) == 1
-    assert fetch_card_outcomes(card) == [
-        (AuditOutcome.EXECUTED, None),
-        (AuditOutcome.DUPLICATE_SUPPRESSED, None),
-    ]
-
-
 def test_billing_duplicate_on_the_first_yes_is_an_execution():
     """Our key was free, so the tariff changed during this "yes"."""
     # McpPool retried after a lost response, and billing knew the key.
@@ -206,32 +190,48 @@ def test_billing_duplicate_on_the_first_yes_is_an_execution():
     )
 
 
-def test_card_button_after_a_typed_yes_gets_the_duplicate_reply():
-    """The card's key stops a second confirmation of the same card."""
+@pytest.mark.parametrize(
+    ("is_card_confirmed", "message", "expected_state", "expected_outcomes"),
+    [
+        # A repeated "yes" after the change: the agents answer it, and they
+        # see the change's reply in the history.
+        (True, "yes", "confirmed", [(AuditOutcome.EXECUTED, None)]),
+        (True, "no", "confirmed", [(AuditOutcome.EXECUTED, None)]),
+        # The card's button after a typed "yes": the endpoint answers 404.
+        (True, None, "confirmed", [(AuditOutcome.EXECUTED, None)]),
+        # A late "yes": the card's lifetime ended, the PDP isn't asked.
+        (False, "yes", "pending", []),
+    ],
+)
+def test_card_that_is_not_live_takes_no_answers(
+    is_card_confirmed, message, expected_state, expected_outcomes
+):
+    """None: code has nothing to do, so the agents take a typed message."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
     session = make_session(mcp_pool)
+    stub_pep = StubPep()
+    session.pep = stub_pep
     card = store_tariff_card(session)
-    answer_message(session, "yes")
+    if is_card_confirmed:
+        answer_message(session, "yes")
+    else:
+        expire_card(card)
 
-    # The card's button still works after the typed "yes".
-    reply = answer_card(session, card.pending_id, CardAnswer.YES)
+    reply = (
+        answer_message(session, message)
+        if message
+        else answer_card(session, card.pending_id, CardAnswer.YES)
+    )
 
-    assert reply == messages.ACTION_DUPLICATE
-    assert len(mcp_pool.tool_calls) == 1
-
-
-def test_no_to_a_confirmed_card_goes_to_the_agents():
-    """Only a repeated "yes" refers to a confirmed card."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
-    session = make_session(mcp_pool)
-    card = store_tariff_card(session)
-    answer_message(session, "yes")
-
-    reply = answer_message(session, "no")
-
-    # None means the message goes to the agents.
     assert reply is None
-    assert fetch_card_state(card) == "confirmed"
+    # Only the first "yes" reached the PDP and the action server.
+    first_yes_stages = [("ConfirmCard", True), ("Execute", True)]
+    assert stub_pep.received_guard_ok == (
+        first_yes_stages if is_card_confirmed else []
+    )
+    assert len(mcp_pool.tool_calls) == (1 if is_card_confirmed else 0)
+    assert fetch_card_state(card) == expected_state
+    assert fetch_card_outcomes(card) == expected_outcomes
 
 
 @pytest.mark.parametrize(
@@ -302,7 +302,6 @@ def test_change_of_topic_leaves_the_card_live():
 @pytest.mark.parametrize(
     (
         "decision_by_action",
-        "has_card_expired",
         "expected_reply",
         "expected_state",
         "expected_outcomes",
@@ -312,20 +311,19 @@ def test_change_of_topic_leaves_the_card_live():
         # "operator" can still hand it over with this attempt in the note.
         (
             {"Execute": Decision(allowed=False, reason="session_limit")},
-            False,
             messages.SESSION_TARIFF_LIMIT,
             "pending",
             [(AuditOutcome.DENIED, "session_limit")],
         ),
-        # A "yes" to an expired card still reaches the PDP, and its clock
-        # says it is too late.
+        # The PDP starts the card's lifetime a few ms before the database:
+        # a "yes" at its very end finds the card live, the PDP's clock says
+        # it is too late.
         (
             {
                 "ConfirmCard": Decision(
                     allowed=False, reason="confirmation_expired"
                 )
             },
-            True,
             messages.CARD_EXPIRED,
             "expired",
             [(AuditOutcome.EXPIRED, None)],
@@ -333,7 +331,6 @@ def test_change_of_topic_leaves_the_card_live():
         # No decision from the PDP: the subscriber may answer again later.
         (
             {"ConfirmCard": Decision(allowed=False, reason="pdp_unavailable")},
-            False,
             messages.CHANGE_UNAVAILABLE_RETRY,
             "pending",
             [(AuditOutcome.DENIED, "pdp_unavailable")],
@@ -342,7 +339,6 @@ def test_change_of_topic_leaves_the_card_live():
 )
 def test_yes_the_policy_refuses_executes_nothing(
     decision_by_action,
-    has_card_expired,
     expected_reply,
     expected_state,
     expected_outcomes,
@@ -353,8 +349,6 @@ def test_yes_the_policy_refuses_executes_nothing(
     session = make_session(mcp_pool)
     session.pep = StubPep(decision_by_action)
     card = store_tariff_card(session)
-    if has_card_expired:
-        expire_card(card)
 
     reply = answer_message(session, "yes")
 

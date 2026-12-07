@@ -9,9 +9,7 @@ turns:
   - say: "yes"
     expect:
       state: { tariff: Family }
-  # POST-QA: when a later "yes" goes to the agents, expect their reply instead
-  # of "already made"; unchanged stays.
+  # The card is confirmed, so the agents take this "yes".
   - say: "yes"
     expect:
-      reply_contains: ["already made"]
       unchanged: true

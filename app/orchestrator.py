@@ -436,11 +436,10 @@ def settle_expired_card(session: Session, card: Card) -> None:
 def refuse_confirmation(session: Session, card: Card, reason: str) -> str:
     """Record the policy's refusal of a "yes" and return the reply for it."""
     if reason == PolicyReason.CONFIRMATION_EXPIRED:
-        # A confirmed card has run, so it stays confirmed. The PDP starts a
-        # card's lifetime a few ms before the database does, so a repeated
-        # "yes" at the very end of the lifetime can get here.
-        if card.state == CardState.PENDING:
-            settle_expired_card(session, card)
+        # The card was live when read, but the PDP starts a card's lifetime
+        # a few ms before the database does: a "yes" at the very end of the
+        # lifetime gets here.
+        settle_expired_card(session, card)
         return messages.CARD_EXPIRED
     # The card stays pending: "operator" can still turn it into a ticket, and
     # its note lists this refusal among the attempts.
@@ -519,24 +518,13 @@ async def apply_card_answer(
 ) -> str | None:
     """Carry out an answer about the card and return the reply.
 
-    Return None when code has nothing to do: the agents take a typed message,
-    and the card endpoint answers 404.
+    Return None when code has nothing to do, also for a card that isn't live:
+    the agents take a typed message, and the card endpoint answers 404.
     """
-    if card is None:
-        return None
-    # A "yes" to a pending card goes to the policy also once the card expired:
-    # the PDP's clock decides whether it is too late. A "yes" to a card
-    # confirmed a moment ago goes there too: it takes no new slot of the
-    # limit, and its key gives the reply "already made".
-    # POST-QA: for the simple flow only a live card takes answers: a later
-    # "yes" goes to the agents, the idempotency key still stops a repeat, and
-    # the web chat disables the card's buttons once the card is answered.
-    is_yes_to_card = answer is CardAnswer.YES and (
-        card.state == CardState.PENDING
-        or (card.state == CardState.CONFIRMED and not card.is_expired)
-    )
-    # Rejected, replaced and expired cards take no answers.
-    if not card.is_live and not is_yes_to_card:
+    # Only a live card takes answers. After a card is confirmed, rejected,
+    # replaced or expired, a typed "yes" is a normal turn for the agents: the
+    # history shows them how the card ended.
+    if card is None or not card.is_live:
         return None
 
     logger.info(
@@ -809,9 +797,12 @@ async def run_turn(session: Session, message: str, emit: Emit) -> None:
         latest_card = cards.find_latest_card(session.session_id)
         # First code checks whether the message answers a card.
         reply = await apply_message_to_card(session, message, latest_card)
-        if reply is not None:
+        if reply is not None and latest_card is not None:
             # It answered the card: code's reply is the whole answer, no
-            # agent runs.
+            # agent runs. The web chat disables the card's buttons.
+            await emit(
+                {"type": "card_answered", "pending_id": latest_card.pending_id}
+            )
             await send_reply(session, message, reply, [], emit)
             return
         # Anything else goes to the agents, also a question asked while a
