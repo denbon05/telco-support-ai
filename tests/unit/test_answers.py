@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.answers import CardAnswer, classify_card_answer
+from api.turn.answers import CardAnswer, classify_card_answer
 
 
 @pytest.mark.parametrize(

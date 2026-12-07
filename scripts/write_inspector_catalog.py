@@ -11,8 +11,8 @@ import json
 import sys
 from pathlib import Path
 
+from api.adapters.tokens import Tokens
 from core.config import RESOURCES
-from core.tokens import Tokens
 
 
 async def build_catalog(login: str) -> dict:

@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from services import store
+from stand import store
 
 
 def _sub_of(request: Request) -> str:
@@ -100,7 +100,7 @@ async def tickets_create(request: Request) -> JSONResponse:
 
 async def admin_reset(request: Request) -> JSONResponse:
     """POST /mock/admin/reset — вернуть демо-данные в исходное состояние."""
-    from core import seed as seed_mod
+    from stand import seed as seed_mod
 
     stats = seed_mod.seed()
     return JSONResponse({"ok": True, **stats})

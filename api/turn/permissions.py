@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from app.tools import PREPARE_TOOL_NAMES, ToolName
+from api.agents.tools import PREPARE_TOOL_NAMES, ToolName
 
 # The names of the operations (tools) a session may call.
 Allowlist = frozenset[str]

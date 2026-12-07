@@ -3,8 +3,8 @@
 import pytest
 
 from actions import server as actions
-from app.tools import ToolName
-from services import billing, crm, kb
+from api.agents.tools import ToolName
+from stand import billing, crm, kb
 
 
 @pytest.mark.parametrize("tool_name", ToolName)

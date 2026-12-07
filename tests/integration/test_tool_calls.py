@@ -10,10 +10,11 @@ import pytest
 from mcp.shared.exceptions import MCPError
 
 from actions.contracts import ActionKind, McpErrorCode
-from app import audit, wrap
-from app.audit import AuditOutcome
-from app.sessions import Session
-from app.tools import ToolName
+from api.agents import wrap
+from api.agents.tools import ToolName
+from api.repositories import audit
+from api.repositories.audit import AuditOutcome
+from api.sessions import Session
 from core import config
 from tests.integration.stub_mcp import StubMcpPool, make_session
 

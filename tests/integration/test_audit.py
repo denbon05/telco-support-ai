@@ -2,7 +2,8 @@
 
 import pytest
 
-from app import audit, orchestrator, telemetry
+from api.repositories import audit, telemetry
+from api.turn import orchestrator
 from core.logging import make_trace_id
 from pdp.service import _audit as record_policy_decision
 from tests.integration.card_setup import store_tariff_card

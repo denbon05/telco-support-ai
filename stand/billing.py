@@ -11,7 +11,7 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 
 from core.config import RESOURCES
 from core.server_auth import make_mcp_server
-from services import store
+from stand import store
 
 billing = make_mcp_server(
     "billing",

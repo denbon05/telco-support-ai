@@ -67,9 +67,9 @@ async def prepare_card_like_the_app(
     # Only the agents create cards, and the suite runs without a model, so
     # this setup uses the app's own code the way the app does. The imports
     # stay here, so a change inside the app can break only this setup.
-    from app.cards import build_new_card, store_card
-    from app.pep import Pep
-    from core.tokens import Tokens
+    from api.adapters.pep import Pep
+    from api.adapters.tokens import Tokens
+    from api.repositories.cards import build_new_card, store_card
 
     tokens = Tokens(login)
     claims = await tokens.claims()

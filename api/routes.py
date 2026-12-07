@@ -15,10 +15,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from app import llm_pool, messages, orchestrator, sessions
-from app.answers import CardAnswer
-from app.cards import CardState
-from app.sessions import Session
+from api import sessions
+from api.adapters import llm_pool
+from api.repositories.cards import CardState
+from api.sessions import Session
+from api.turn import messages, orchestrator
+from api.turn.answers import CardAnswer
 from core import config
 from core.logging import get_logger
 

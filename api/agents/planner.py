@@ -13,8 +13,8 @@ from enum import StrEnum
 from agents import Agent, TResponseInputItem
 from pydantic import AliasChoices, BaseModel, Field, field_validator
 
-from app.llm import build_agent, run_agent
-from app.workers import AGENT_SPECS
+from api.agents.llm import build_agent, run_agent
+from api.agents.workers import AGENT_SPECS
 
 # Only these agents may keep write access.
 ACTION_AGENTS = ("tariff", "tickets")

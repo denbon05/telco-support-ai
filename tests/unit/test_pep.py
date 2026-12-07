@@ -10,10 +10,10 @@ import httpx2
 import pytest
 from structlog.contextvars import bound_contextvars
 
-from app import pep
-from app.cards import Card
-from app.pep import Pep
-from app.permissions import Decision
+from api.adapters import pep
+from api.adapters.pep import Pep
+from api.repositories.cards import Card
+from api.turn.permissions import Decision
 from core import config
 
 SESSION_ID = "sess_1a2b3c4d"

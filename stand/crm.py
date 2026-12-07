@@ -17,7 +17,7 @@ from mcp.shared.exceptions import MCPError
 
 from core.config import RESOURCES
 from core.server_auth import make_mcp_server
-from services import store
+from stand import store
 
 FORBIDDEN_CODE = -32003  # прикладной код стенда: роль не подходит
 

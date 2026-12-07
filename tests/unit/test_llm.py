@@ -1,7 +1,7 @@
 """What an agent run reports. No services or model are needed."""
 
-from app.llm import AgentRun, ToolCall
-from app.tools import ToolName
+from api.agents.llm import AgentRun, ToolCall
+from api.agents.tools import ToolName
 
 
 def test_report_is_the_agents_text():

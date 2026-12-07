@@ -90,7 +90,7 @@ def _audit(
         )
 
 
-# POST-QA: rename to PdpSession: app.sessions.Session is the chat's session,
+# POST-QA: rename to PdpSession: api.sessions.Session is the chat's session,
 # this is the PDP's state for it.
 @dataclass
 class Session:

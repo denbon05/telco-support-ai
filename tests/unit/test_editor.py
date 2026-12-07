@@ -5,7 +5,7 @@ No services or model are needed.
 
 import pytest
 
-from app.editor import (
+from api.agents.editor import (
     EDITOR_PROMPT,
     NO_REPORT,
     OPERATOR_EDITOR_PROMPT,
@@ -15,8 +15,8 @@ from app.editor import (
     has_citation,
     remove_unknown_citations,
 )
-from app.llm import AgentRun, ToolCall
-from app.tools import ToolName
+from api.agents.llm import AgentRun, ToolCall
+from api.agents.tools import ToolName
 
 
 def test_empty_report_is_marked_without_raw_tool_results():

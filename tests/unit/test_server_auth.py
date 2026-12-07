@@ -10,9 +10,9 @@ from mcp.server.auth.routes import build_resource_metadata_url
 from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
 
-import stand
 from actions import server as actions_server
 from core import config
+from stand import app as stand_app
 
 
 async def get_from_app(app: Starlette, path: str) -> httpx2.Response:
@@ -28,9 +28,9 @@ async def get_from_app(app: Starlette, path: str) -> httpx2.Response:
     ("build_app", "resource_key"),
     [
         (actions_server.build_app, "actions"),
-        (stand.build_app, "crm"),
-        (stand.build_app, "billing"),
-        (stand.build_app, "kb"),
+        (stand_app.build_app, "crm"),
+        (stand_app.build_app, "billing"),
+        (stand_app.build_app, "kb"),
     ],
 )
 def test_metadata_is_served_where_the_401_link_points(

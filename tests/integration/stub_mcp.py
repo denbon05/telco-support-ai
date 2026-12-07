@@ -1,7 +1,7 @@
 """A stub MCP pool and a session that uses it and a stub PEP."""
 
-from app import permissions
-from app.sessions import Session
+from api.sessions import Session
+from api.turn import permissions
 from core import config
 from core.logging import make_trace_id
 from tests.integration.stub_pep import StubPep

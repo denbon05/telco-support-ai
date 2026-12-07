@@ -20,7 +20,8 @@ from agents import (
 from agents.result import RunResult
 from pydantic import BaseModel
 
-from app import llm_pool, telemetry
+from api.adapters import llm_pool
+from api.repositories import telemetry
 from core import config
 from core.logging import get_logger, read_trace_id, shorten_for_log
 

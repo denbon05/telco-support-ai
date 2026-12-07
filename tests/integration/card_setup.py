@@ -1,9 +1,9 @@
 """A pending card in the database, stored the way the app stores one."""
 
 from actions.contracts import ActionKind
-from app import cards
-from app.cards import Card
-from app.sessions import Session
+from api.repositories import cards
+from api.repositories.cards import Card
+from api.sessions import Session
 
 
 def store_tariff_card(session: Session) -> Card:

@@ -1,8 +1,8 @@
 """A stub PEP that gives set decisions instead of asking the PDP."""
 
-from app.cards import Card
-from app.pep import Pep
-from app.permissions import Decision
+from api.adapters.pep import Pep
+from api.repositories.cards import Card
+from api.turn.permissions import Decision
 
 
 class StubPep(Pep):

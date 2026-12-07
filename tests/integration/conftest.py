@@ -8,8 +8,8 @@ from collections.abc import Iterator
 import pytest
 from testcontainers.community.postgres import PostgresContainer
 
-from app import guardrail_client
-from app.guardrail_client import Verdict
+from api.adapters import guardrail_client
+from api.adapters.guardrail_client import Verdict
 from core import db
 
 # The image docker-compose.yml uses: the schema needs the pgvector extension.

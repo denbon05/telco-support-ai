@@ -53,7 +53,7 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 TOKEN_TTL_SEC = int(os.environ.get("TOKEN_TTL_SEC", "3600"))
 CARD_TTL_SEC = int(os.environ.get("CARD_TTL_SEC", "120"))
 # The most chat sessions the backend keeps open; a new one closes the least
-# recently used. A demo limit, see app/sessions.py.
+# recently used. A demo limit, see api/sessions.py.
 MAX_SESSIONS = int(os.environ.get("MAX_SESSIONS", "32"))
 BUDGET_USD = float(os.environ.get("BUDGET_USD", "0.5"))
 
@@ -68,7 +68,8 @@ LLM_API_KEY = os.environ.get("LLM_API_KEY", "none")
 # Provider prices are in USD.
 LLM_PRICE_USD_PER_1M = float(os.environ.get("LLM_PRICE_USD_PER_1M", "0.6"))
 # An optional secondary provider. With its URL set, model requests go through
-# the pool in app/llm_pool.py, which turns to it when the primary fails.
+# the pool in api/adapters/llm_pool.py, which turns to it when the primary
+# fails.
 LLM_SECONDARY_BASE_URL = os.environ.get("LLM_SECONDARY_BASE_URL", "")
 LLM_SECONDARY_MODEL = os.environ.get("LLM_SECONDARY_MODEL", "")
 LLM_SECONDARY_API_KEY = os.environ.get("LLM_SECONDARY_API_KEY", "none")

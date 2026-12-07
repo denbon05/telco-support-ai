@@ -1,7 +1,7 @@
 """Сид демо-данных в Postgres: пользователи, тарифы, абоненты, услуги,
 списания, база знаний (статьи + векторы из снапшота).
 
-    python -m core.seed
+    python -m stand.seed
 
 Пересоздаёт доменные таблицы целиком (идемпотентно): удобно и для
 первого запуска, и для `make seed` в любой момент.
@@ -17,7 +17,7 @@ from core import db
 from core.config import ROOT
 
 DEMO_FILE = ROOT / "data" / "demo.yaml"
-SNAPSHOT_FILE = ROOT / "kb" / "vectors.json"
+SNAPSHOT_FILE = ROOT / "data" / "kb" / "vectors.json"
 
 
 def _vector_literal(vector: list[float]) -> str:
