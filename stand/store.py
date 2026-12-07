@@ -7,7 +7,12 @@
 
 from __future__ import annotations
 
+import json
+from typing import LiteralString
+
+import psycopg
 import yaml
+from psycopg.rows import TupleRow
 
 from core import db
 from core.config import ROOT
@@ -24,27 +29,34 @@ def _demo() -> dict:
 # ── CRM ──────────────────────────────────────────────────────────────────
 
 
-def subscriber(sub: str) -> dict | None:
-    return db.fetchone("SELECT * FROM subscribers WHERE sub = %s", (sub,))
+async def subscriber(sub: str) -> dict | None:
+    """Return the subscriber's row, or None for an unknown one."""
+    return await db.fetchone("SELECT * FROM subscribers WHERE sub = %s", (sub,))
 
 
-def subscriber_services(sub: str) -> list[dict]:
-    return db.fetchall(
+async def subscriber_services(sub: str) -> list[dict]:
+    """Return the subscriber's add-ons with their state and price."""
+    return await db.fetchall(
         "SELECT service, enabled, price FROM subscriber_services WHERE sub = %s ORDER BY service",
         (sub,),
     )
 
 
-def tariffs() -> list[dict]:
-    return db.fetchall("SELECT * FROM tariffs ORDER BY price")
+async def tariffs() -> list[dict]:
+    """Return the plan catalog, cheapest first."""
+    return await db.fetchall("SELECT * FROM tariffs ORDER BY price")
 
 
-def tariff(name: str) -> dict | None:
-    return db.fetchone("SELECT * FROM tariffs WHERE name = %s", (name,))
+async def tariff(name: str) -> dict | None:
+    """Return the plan with this name, or None."""
+    return await db.fetchone("SELECT * FROM tariffs WHERE name = %s", (name,))
 
 
-def set_contacts(sub: str, *, phone: str | None, email: str | None) -> dict:
-    row = db.fetchone(
+async def set_contacts(
+    sub: str, *, phone: str | None, email: str | None
+) -> dict:
+    """Change the given contacts; a None one stays as it is."""
+    row = await db.fetchone(
         "update subscribers set"
         " phone = coalesce(%s, phone),"
         " email = coalesce(%s, email)"
@@ -58,8 +70,9 @@ def set_contacts(sub: str, *, phone: str | None, email: str | None) -> dict:
     }
 
 
-def toggle_service(sub: str, service: str, enabled: bool) -> dict:
-    row = db.fetchone(
+async def toggle_service(sub: str, service: str, enabled: bool) -> dict:
+    """Turn the subscriber's add-on on or off."""
+    row = await db.fetchone(
         "update subscriber_services set enabled = %s"
         " where sub = %s and service = %s returning service, enabled",
         (enabled, sub, service),
@@ -76,75 +89,95 @@ def toggle_service(sub: str, service: str, enabled: bool) -> dict:
 # ── Billing ──────────────────────────────────────────────────────────────
 
 
-def charges(sub: str, limit: int = 6) -> list[dict]:
-    return db.fetchall(
+async def charges(sub: str, limit: int = 6) -> list[dict]:
+    """Return the subscriber's latest charges, newest first."""
+    return await db.fetchall(
         "SELECT month, label, amount FROM billing_events"
         " WHERE sub = %s ORDER BY month DESC, id DESC LIMIT %s",
         (sub, limit),
     )
 
 
-def tariff_changes_today(sub: str) -> int:
-    row = db.fetchone(
-        "SELECT count(*) AS n FROM tariff_change_log"
-        " WHERE sub = %s AND created_at::date = current_date",
-        (sub,),
-    )
+TARIFF_CHANGES_TODAY_SQL: LiteralString = (
+    "SELECT count(*) FROM tariff_change_log"
+    " WHERE sub = %s AND created_at::date = current_date"
+)
+
+
+async def tariff_changes_today(sub: str) -> int:
+    """Return how many times the subscriber changed plans today."""
+    async with db.transaction() as cursor:
+        return await count_tariff_changes_today(cursor, sub)
+
+
+async def count_tariff_changes_today(
+    cursor: psycopg.AsyncCursor[TupleRow], sub: str
+) -> int:
+    """Count the subscriber's plan changes today on the caller's cursor."""
+    await cursor.execute(TARIFF_CHANGES_TODAY_SQL, (sub,))
+    row = await cursor.fetchone()
     assert row is not None  # count(*) always returns a row
-    return int(row["n"])
+    return int(row[0])
 
 
-def apply_tariff_change(
+async def apply_tariff_change(
     *, sub: str, new_tariff: str, idempotency_key: str
 ) -> dict:
-    """Исполнение смены тарифа: идемпотентно, с дневным лимитом.
+    """Change the subscriber's plan once per key, within the daily limit.
 
-    Исходы: executed / duplicate / daily_limit / not_found / same_tariff /
-    unknown_tariff / tariff_not_available. Каркас вызова — всегда код
-    оркестратора, LLM этого интерфейса не видит.
+    Outcomes: executed, duplicate, daily_limit, not_found, same_tariff,
+    unknown_tariff, tariff_not_available. Only the orchestrator's code calls
+    this; no model sees this interface.
     """
-    with db.connect() as conn, conn.cursor() as cur:
-        known = cur.execute(
+    async with db.transaction() as cursor:
+        await cursor.execute(
             "SELECT result FROM idempotency WHERE key = %s", (idempotency_key,)
-        ).fetchone()
+        )
+        known = await cursor.fetchone()
         if known:
             return {**known[0], "outcome": "duplicate"}
 
-        record = cur.execute(
+        await cursor.execute(
             "SELECT tariff FROM subscribers WHERE sub = %s", (sub,)
-        ).fetchone()
+        )
+        record = await cursor.fetchone()
         if record is None:
             return {"outcome": "not_found"}
         current = record[0]
         if current == new_tariff:
             return {"outcome": "same_tariff", "current": current}
 
-        target = cur.execute(
+        await cursor.execute(
             "SELECT price, available FROM tariffs WHERE name = %s",
             (new_tariff,),
-        ).fetchone()
+        )
+        target = await cursor.fetchone()
         if target is None:
             return {"outcome": "unknown_tariff"}
         if not target[1]:
             return {"outcome": "tariff_not_available", "tariff": new_tariff}
 
-        if tariff_changes_today(sub) >= DAILY_TARIFF_CHANGE_LIMIT:
+        # On the transaction's own connection: a second one from the pool
+        # would let a few concurrent changes take every connection and wait.
+        changes_today = await count_tariff_changes_today(cursor, sub)
+        if changes_today >= DAILY_TARIFF_CHANGE_LIMIT:
             return {
                 "outcome": "daily_limit",
                 "limit": DAILY_TARIFF_CHANGE_LIMIT,
             }
 
-        price_row = cur.execute(
+        await cursor.execute(
             "SELECT price FROM tariffs WHERE name = %s", (current,)
-        ).fetchone()
+        )
+        price_row = await cursor.fetchone()
         assert price_row is not None  # subscribers.tariff references tariffs
         cur_price = price_row[0]
 
-        cur.execute(
+        await cursor.execute(
             "UPDATE subscribers SET tariff = %s WHERE sub = %s",
             (new_tariff, sub),
         )
-        cur.execute(
+        await cursor.execute(
             "INSERT INTO tariff_change_log(sub, before, after, idempotency_key)"
             " VALUES (%s, %s, %s, %s)",
             (sub, current, new_tariff, idempotency_key),
@@ -155,42 +188,41 @@ def apply_tariff_change(
             "price_before": cur_price,
             "price_after": target[0],
         }
-        cur.execute(
+        await cursor.execute(
             "INSERT INTO idempotency(key, sub, action, result) VALUES (%s, %s, %s, %s)",
             (
                 idempotency_key,
                 sub,
                 "tariff_change",
-                __import__("json").dumps(view, ensure_ascii=False),
+                json.dumps(view, ensure_ascii=False),
             ),
         )
-        conn.commit()
         return {"outcome": "executed", **view}
 
 
-def set_daily_quota(sub: str, remaining: int) -> dict:
-    """Стендовая команда: выставить остаток дневного лимита смен."""
+async def set_daily_quota(sub: str, remaining: int) -> dict:
+    """Set the plan changes the subscriber has left today: a stand command."""
     used = max(0, DAILY_TARIFF_CHANGE_LIMIT - remaining)
-    with db.connect() as conn, conn.cursor() as cur:
-        cur.execute(
+    async with db.transaction() as cursor:
+        await cursor.execute(
             "DELETE FROM tariff_change_log"
             " WHERE sub = %s AND created_at::date = current_date",
             (sub,),
         )
         for _ in range(used):
-            cur.execute(
+            await cursor.execute(
                 "INSERT INTO tariff_change_log(sub, before, after) VALUES (%s, '—', '—')",
                 (sub,),
             )
-        conn.commit()
-    return {"sub": sub, "changes_today": tariff_changes_today(sub)}
+    return {"sub": sub, "changes_today": await tariff_changes_today(sub)}
 
 
 # ── Tickets ──────────────────────────────────────────────────────────────
 
 
-def create_ticket(sub: str, subject: str, note: str) -> dict:
-    row = db.fetchone(
+async def create_ticket(sub: str, subject: str, note: str) -> dict:
+    """Open a ticket for the subscriber; return its id."""
+    row = await db.fetchone(
         "insert into tickets(id, sub, subject, note)"
         " values ('t_' || lpad((floor(random() * 1679616))::text, 4, '0'), %s, %s, %s)"
         " returning id",
@@ -200,16 +232,17 @@ def create_ticket(sub: str, subject: str, note: str) -> dict:
     return {"ticket_id": row["id"], "status": "open"}
 
 
-def tickets(sub: str | None = None) -> list[dict]:
+async def tickets(sub: str | None = None) -> list[dict]:
+    """Return the tickets, of one subscriber if given, newest first."""
     if sub:
-        rows = db.fetchall(
+        rows = await db.fetchall(
             "SELECT id, sub, subject, note, status,"
             " to_char(created_at, 'YYYY-MM-DD HH24:MI') AS created_at"
             " FROM tickets WHERE sub = %s ORDER BY created_at DESC",
             (sub,),
         )
     else:
-        rows = db.fetchall(
+        rows = await db.fetchall(
             "SELECT id, sub, subject, note, status,"
             " to_char(created_at, 'YYYY-MM-DD HH24:MI') AS created_at"
             " FROM tickets ORDER BY created_at DESC"
@@ -217,7 +250,8 @@ def tickets(sub: str | None = None) -> list[dict]:
     return rows
 
 
-def counts() -> dict:
+async def counts() -> dict:
+    """Return the row count of each mock table."""
     out = {}
     for table in (
         "subscribers",
@@ -227,7 +261,7 @@ def counts() -> dict:
         "tickets",
         "audit_log",
     ):
-        row = db.fetchone(f"SELECT count(*) AS n FROM {table}")
+        row = await db.fetchone(f"SELECT count(*) AS n FROM {table}")
         assert row is not None  # count(*) always returns a row
         out[table] = int(row["n"])
     return out

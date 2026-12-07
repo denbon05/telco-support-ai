@@ -16,10 +16,10 @@ logger = get_logger(__name__)
 TOOL_ARG_MAX_CHARS = 100
 
 
-def insert_row(table: str, sql: LiteralString, params: tuple) -> None:
+async def insert_row(table: str, sql: LiteralString, params: tuple) -> None:
     """Insert one row; a database error is logged, not raised."""
     try:
-        db.execute(sql, params)
+        await db.execute(sql, params)
     except psycopg.Error as error:
         # A lost telemetry row is acceptable: the turn goes on.
         logger.warning(
@@ -41,7 +41,7 @@ def cut_long_strings(args: dict) -> dict:
     }
 
 
-def record_llm_call(
+async def record_llm_call(
     *,
     trace_id: str | None,
     agent: str,
@@ -53,7 +53,7 @@ def record_llm_call(
     latency_ms: int,
 ) -> None:
     """Record one agent run: its model and provider, tokens, cost, latency."""
-    insert_row(
+    await insert_row(
         "llm_calls",
         """
         insert into llm_calls (
@@ -75,11 +75,11 @@ def record_llm_call(
     )
 
 
-def record_tool_call(
+async def record_tool_call(
     trace_id: str | None, tool: str, args: dict, outcome: str, latency_ms: int
 ) -> None:
     """Record one tool call with its arguments cut short."""
-    insert_row(
+    await insert_row(
         "tool_calls",
         """
         insert into tool_calls (trace_id, tool, args, outcome, latency_ms)

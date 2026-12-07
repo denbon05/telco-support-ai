@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 import httpx2
 import pytest
 
-from core import config
+from core import config, db
 from tests.e2e.clients import build_http_client, reset_mocks
 
 # A URL of each service that answers 200 while the service is up. The action
@@ -55,8 +55,8 @@ def running_stack() -> Iterator[None]:
 @pytest.fixture
 def clean_mocks() -> None:
     """Restore the mocks' demo data before the test."""
-    # Resetting also empties pending_cards and the sessions table, so it must
-    # come before the test opens its sessions.
+    # Resetting also empties pending_cards, so it must come before the test
+    # prepares its cards.
     reset_mocks()
 
 
@@ -85,7 +85,9 @@ async def prepare_card_like_the_app(
     # same subject on the first "yes" and finds the card.
     decision = await Pep(session_id, tokens).prepare(card)
     assert decision.allowed, f"the PDP refused the card: {decision.reason}"
-    store_card(card, trace_id=None)
+    # The test process has no lifespan: the pool is open for this write only.
+    async with db.open_pool():
+        await store_card(card, trace_id=None)
     return card.pending_id
 
 

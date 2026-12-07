@@ -37,6 +37,8 @@ JWT, который backend уже получил у издателя (дове�
 from __future__ import annotations
 
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -62,7 +64,7 @@ TARIFF_CHANGE_LIMIT = 2  # для синтеза reason; само число с�
 IDENTITY_KEYS = ("user_id", "account", "subscriber", "msisdn")
 
 
-def _audit(
+async def _audit(
     session_id: str,
     sub: str,
     action: str,
@@ -70,6 +72,7 @@ def _audit(
     reason: str,
     trace_id: str | None,
 ) -> None:
+    """Log a policy decision and add it to policy_events; never raise."""
     logger.info(
         "policy_decision",
         session_id=session_id,
@@ -78,7 +81,7 @@ def _audit(
         reason=reason,
     )
     try:
-        db.execute(
+        await db.execute(
             "insert into policy_events("
             "session_id, sub, action, decision, reason, trace_id)"
             " values (%s, %s, %s, %s, %s, %s)",
@@ -157,13 +160,14 @@ class PolicyService:
         session.last_seen = time.monotonic()
         return session
 
-    def _authorize(
+    async def _authorize(
         self,
         session: Session,
         action: str,
         payload: dict,
         trace_id: str | None,
     ) -> dict:
+        """Return the policy's decision with its reason, journaled."""
         verdict = session.authorizer.authorize_request(
             f"Tel::Action::{action}",
             self._principal(session),
@@ -176,7 +180,7 @@ class PolicyService:
             if decision == "Allow"
             else self._explain(session, action, payload)
         )
-        _audit(
+        await _audit(
             session.session_id,
             session.subject["sub"],
             action,
@@ -186,15 +190,17 @@ class PolicyService:
         )
         return {"decision": decision, "reason": reason}
 
-    def prepare(
+    async def prepare(
         self, session_id: str, payload: dict, trace_id: str | None = None
     ) -> dict:
-        """Prepare: решение политики; Allow фиксирует карточку в журнале."""
+        """Decide a Prepare; an Allow records the card in the session."""
         session = self._session(session_id)
         policy_input = stamp_clock(payload)
         # The card's deadline: rules 2 and 3 compare it with a later `now`.
         policy_input["expires_at"] = policy_input["now"] + CARD_TTL_SEC
-        result = self._authorize(session, "Prepare", policy_input, trace_id)
+        result = await self._authorize(
+            session, "Prepare", policy_input, trace_id
+        )
         if result["decision"] == "Allow":
             session.cards[payload["pending_id"]] = {
                 "action": payload.get("action"),
@@ -202,7 +208,7 @@ class PolicyService:
             }
         return result
 
-    def confirm(
+    async def confirm(
         self, session_id: str, payload: dict, trace_id: str | None = None
     ) -> dict:
         """Decide a "yes" to a card: the policy, if the card was prepared.
@@ -215,7 +221,7 @@ class PolicyService:
         pending_id = payload.get("pending_id") or ""
         if pending_id in session.cards:
             # _authorize logs the policy's decision itself: one row per request.
-            result = self._authorize(
+            result = await self._authorize(
                 session, "ConfirmCard", stamp_clock(payload), trace_id
             )
             if result["decision"] == "Allow":
@@ -223,7 +229,7 @@ class PolicyService:
             return result
         result = {"decision": "Deny", "reason": "card_not_prepared"}
         # The service's own refusal never reaches the policy: logged here.
-        _audit(
+        await _audit(
             session.session_id,
             session.subject["sub"],
             "ConfirmCard",
@@ -233,13 +239,13 @@ class PolicyService:
         )
         return result
 
-    def execute(
+    async def execute(
         self, session_id: str, payload: dict, trace_id: str | None = None
     ) -> dict:
-        """Execute: решение политики (окно ConfirmCard + лимит — forbid)."""
+        """Decide an Execute: the policy checks the confirmation and the limit."""
         session = self._session(session_id)
         session.execute_requests += 1
-        return self._authorize(
+        return await self._authorize(
             session, "Execute", stamp_clock(payload), trace_id
         )
 
@@ -310,11 +316,11 @@ async def authorize(request: Request) -> JSONResponse:
     trace_id = body.get("trace_id")
     try:
         if action == "Prepare":
-            result = SERVICE.prepare(
+            result = await SERVICE.prepare(
                 body["session_id"], body.get("input", {}), trace_id
             )
         else:
-            result = SERVICE.execute(
+            result = await SERVICE.execute(
                 body["session_id"], body.get("input", {}), trace_id
             )
     except KeyError as error:
@@ -325,12 +331,19 @@ async def authorize(request: Request) -> JSONResponse:
 async def confirm(request: Request) -> JSONResponse:
     body = await request.json()
     try:
-        result = SERVICE.confirm(
+        result = await SERVICE.confirm(
             body["session_id"], body.get("input", {}), body.get("trace_id")
         )
     except KeyError as error:
         return JSONResponse({"error": str(error)}, status_code=404)
     return JSONResponse(result)
+
+
+@asynccontextmanager
+async def lifespan(_app: Starlette) -> AsyncIterator[None]:
+    """Keep the database pool of the decision journal open while serving."""
+    async with db.open_pool():
+        yield
 
 
 def build_app() -> Starlette:
@@ -341,6 +354,7 @@ def build_app() -> Starlette:
             Route("/authorize", authorize, methods=["POST"]),
             Route("/confirm", confirm, methods=["POST"]),
         ],
+        lifespan=lifespan,
     )
 
 

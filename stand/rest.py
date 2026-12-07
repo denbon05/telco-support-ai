@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from stand import store
+from stand import seed, store
 
 
 def _sub_of(request: Request) -> str:
@@ -22,7 +22,7 @@ def _sub_of(request: Request) -> str:
 async def crm_subscriber(request: Request) -> JSONResponse:
     """GET /mock/crm/subscriber?sub=... — профиль и подключённые услуги."""
     sub = _sub_of(request)
-    record = store.subscriber(sub)
+    record = await store.subscriber(sub)
     if record is None:
         return JSONResponse({"error": "not_found"}, status_code=404)
     return JSONResponse(
@@ -33,20 +33,20 @@ async def crm_subscriber(request: Request) -> JSONResponse:
             "email": record["email"],
             "tariff": record["tariff"],
             "balance": float(record["balance"]),
-            "services": store.subscriber_services(sub),
+            "services": await store.subscriber_services(sub),
         }
     )
 
 
 async def crm_tariffs(request: Request) -> JSONResponse:
     """GET /mock/crm/tariffs — каталог тарифов."""
-    return JSONResponse({"tariffs": store.tariffs()})
+    return JSONResponse({"tariffs": await store.tariffs()})
 
 
 async def crm_contacts(request: Request) -> JSONResponse:
     """POST /mock/crm/contacts {"sub", "phone"?, "email"?} — обновить контакты."""
     body = await request.json()
-    result = store.set_contacts(
+    result = await store.set_contacts(
         body.get("sub", ""), phone=body.get("phone"), email=body.get("email")
     )
     return JSONResponse(result)
@@ -55,7 +55,7 @@ async def crm_contacts(request: Request) -> JSONResponse:
 async def crm_toggle_service(request: Request) -> JSONResponse:
     """POST /mock/crm/toggle-service {"sub", "service", "enabled"} — услуга вкл/выкл."""
     body = await request.json()
-    result = store.toggle_service(
+    result = await store.toggle_service(
         body.get("sub", ""),
         body.get("service", ""),
         bool(body.get("enabled", True)),
@@ -66,7 +66,9 @@ async def crm_toggle_service(request: Request) -> JSONResponse:
 async def billing_charges(request: Request) -> JSONResponse:
     """GET /mock/billing/charges?sub=&limit= — последние списания."""
     limit = min(int(request.query_params.get("limit", "6")), 24)
-    return JSONResponse({"charges": store.charges(_sub_of(request), limit)})
+    return JSONResponse(
+        {"charges": await store.charges(_sub_of(request), limit)}
+    )
 
 
 async def billing_tariff_change(request: Request) -> JSONResponse:
@@ -76,7 +78,7 @@ async def billing_tariff_change(request: Request) -> JSONResponse:
     скомпрометированный вызывающий не обойдёт их оркестратором.
     """
     body = await request.json()
-    result = store.apply_tariff_change(
+    result = await store.apply_tariff_change(
         sub=body.get("sub", ""),
         new_tariff=body.get("tariff", ""),
         idempotency_key=body.get("idempotency_key", ""),
@@ -86,13 +88,15 @@ async def billing_tariff_change(request: Request) -> JSONResponse:
 
 async def tickets_list(request: Request) -> JSONResponse:
     """GET /mock/tickets?sub= — очередь обращений (страница оператора)."""
-    return JSONResponse({"tickets": store.tickets(_sub_of(request) or None)})
+    return JSONResponse(
+        {"tickets": await store.tickets(_sub_of(request) or None)}
+    )
 
 
 async def tickets_create(request: Request) -> JSONResponse:
     """POST /mock/tickets {"sub", "subject", "note"} — создать обращение."""
     body = await request.json()
-    result = store.create_ticket(
+    result = await store.create_ticket(
         body.get("sub", ""), body.get("subject", ""), body.get("note", "")
     )
     return JSONResponse(result)
@@ -100,9 +104,7 @@ async def tickets_create(request: Request) -> JSONResponse:
 
 async def admin_reset(request: Request) -> JSONResponse:
     """POST /mock/admin/reset — вернуть демо-данные в исходное состояние."""
-    from stand import seed as seed_mod
-
-    stats = seed_mod.seed()
+    stats = await seed.seed()
     return JSONResponse({"ok": True, **stats})
 
 
@@ -110,7 +112,7 @@ async def admin_billing_quota(request: Request) -> JSONResponse:
     """POST /mock/admin/billing-quota {"sub", "remaining"} — остаток дневного лимита."""
     body = await request.json()
     return JSONResponse(
-        store.set_daily_quota(
+        await store.set_daily_quota(
             body.get("sub", ""), int(body.get("remaining", 0))
         )
     )
@@ -118,7 +120,7 @@ async def admin_billing_quota(request: Request) -> JSONResponse:
 
 async def admin_counts(request: Request) -> JSONResponse:
     """GET /mock/admin/counts — размеры таблиц моков."""
-    return JSONResponse(store.counts())
+    return JSONResponse(await store.counts())
 
 
 def mock_routes() -> list[Route]:

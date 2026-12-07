@@ -116,7 +116,7 @@ async def run_agents(
     # Did the agents create a card or tickets, or meet a denial? Then code
     # writes those parts of the reply, and the editor only the rest.
     new_card = find_new_card(
-        latest_card, cards.find_latest_card(turn.session.session_id)
+        latest_card, await cards.find_latest_card(turn.session.session_id)
     )
     ticket_ids = [
         ticket_id for run in worker_runs if (ticket_id := find_ticket_id(run))
@@ -161,7 +161,7 @@ async def run_turn(session: Session, message: str, emit: Emit) -> None:
             )
             logger.info("turn_finished", sources=0, card="", tickets=0)
             return
-        latest_card = cards.find_latest_card(session.session_id)
+        latest_card = await cards.find_latest_card(session.session_id)
         # First code checks whether the message answers a card.
         reply = await apply_message_to_card(turn, message, latest_card)
         if reply is not None and latest_card is not None:

@@ -179,11 +179,11 @@ def test_prepare_stores_a_card_the_policy_allows(
 ):
     """A card the policy refused never exists."""
     stored_cards: list[Card] = []
-    monkeypatch.setattr(
-        wrap.cards,
-        "store_card",
-        lambda card, *, trace_id: stored_cards.append(card),
-    )
+
+    async def store_card(card: Card, *, trace_id: str | None) -> None:
+        stored_cards.append(card)
+
+    monkeypatch.setattr(wrap.cards, "store_card", store_card)
     mcp_pool = StubMcpPool(
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARED},

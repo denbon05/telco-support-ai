@@ -34,7 +34,7 @@ async def execute(
     operation: Callable[[], Awaitable[Mapping[str, object]]],
 ) -> StoredResult:
     """Run the operation unless its key already has a stored result."""
-    stored_row = db.fetchone(
+    stored_row = await db.fetchone(
         """
         select result
         from idempotency
@@ -52,7 +52,7 @@ async def execute(
     if result.get("outcome") in ACCOUNT_CHANGED_OUTCOMES:
         # The billing mock inserts the same key into this table when it changes
         # a tariff, so the row may exist already: keep the first one.
-        db.execute(
+        await db.execute(
             """
             insert into idempotency (key, sub, action, result)
             values (%s, %s, %s, %s)

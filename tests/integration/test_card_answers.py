@@ -24,6 +24,7 @@ from api.turn.state import Turn
 from core import config, db
 from core.logging import read_trace_id
 from tests.integration.card_setup import store_tariff_card
+from tests.integration.pool import await_with_pool
 from tests.integration.stub_mcp import StubMcpPool, make_session, make_turn
 from tests.integration.stub_pep import StubPep
 
@@ -58,7 +59,11 @@ UNAVAILABLE = Verdict(safe=True, category=None, available=False)
 
 def fetch_card_entries(card: Card) -> list[dict]:
     """Return the audit entries about the card, oldest first."""
-    return audit.find_card_entries(journal.build_idempotency_key(card))
+    return asyncio.run(
+        await_with_pool(
+            audit.find_card_entries(journal.build_idempotency_key(card))
+        )
+    )
 
 
 def fetch_card_outcomes(card: Card) -> list[tuple[str, str | None]]:
@@ -71,27 +76,38 @@ def fetch_card_outcomes(card: Card) -> list[tuple[str, str | None]]:
 
 def fetch_card_state(card: Card) -> CardState:
     """Return the state the table holds for the card."""
-    stored_card = cards.find_card(card.session_id, card.pending_id)
+    stored_card = asyncio.run(
+        await_with_pool(cards.find_card(card.session_id, card.pending_id))
+    )
     assert stored_card is not None
     return stored_card.state
 
 
 def answer_message(turn: Turn, message: str) -> str | None:
     """Return code's reply to a message, or None when the agents take it."""
+
     # A turn starts the same way: it reads the session's newest card, then
     # lets code answer the message before any agent runs.
-    latest_card = cards.find_latest_card(turn.session.session_id)
-    return asyncio.run(
-        card_answers.apply_message_to_card(turn, message, latest_card)
-    )
+    async def read_card_and_answer() -> str | None:
+        latest_card = await cards.find_latest_card(turn.session.session_id)
+        return await card_answers.apply_message_to_card(
+            turn, message, latest_card
+        )
+
+    return asyncio.run(await_with_pool(read_card_and_answer()))
 
 
 def expire_card(card: Card) -> None:
     """End the card's lifetime a second ago."""
-    db.execute(
-        "update pending_cards set expires_at = now() - interval '1 second'"
-        " where pending_id = %s",
-        (card.pending_id,),
+    asyncio.run(
+        await_with_pool(
+            db.execute(
+                "update pending_cards"
+                " set expires_at = now() - interval '1 second'"
+                " where pending_id = %s",
+                (card.pending_id,),
+            )
+        )
     )
 
 
@@ -104,7 +120,7 @@ def run_and_read_trace[T](
     async def run_in_this_task() -> tuple[T, str | None]:
         return await turn_coroutine, read_trace_id()
 
-    result, trace_id = asyncio.run(run_in_this_task())
+    result, trace_id = asyncio.run(await_with_pool(run_in_this_task()))
     assert trace_id is not None, "the coroutine started no turn"
     return result, trace_id
 
@@ -142,7 +158,7 @@ def fetch_turn_entries(trace_id: str) -> list[tuple[str, str, str | None]]:
     """Return the outcome, what and detail of each audit entry of the turn."""
     return [
         (item["outcome"], item["what"], item["detail"])
-        for item in audit.trace(trace_id)
+        for item in asyncio.run(await_with_pool(audit.trace(trace_id)))
         if item["source"] == "audit_log"
     ]
 
@@ -558,14 +574,16 @@ def send_new_card_replies(turn: Turn, card: Card) -> list[dict]:
 
     # No other runs, so the editor isn't called.
     asyncio.run(
-        results.send_code_and_editor_replies(
-            turn,
-            "change my plan",
-            worker_runs=[],
-            card=card,
-            ticket_ids=[],
-            denial_reports=[],
-            emit=collect_event,
+        await_with_pool(
+            results.send_code_and_editor_replies(
+                turn,
+                "change my plan",
+                worker_runs=[],
+                card=card,
+                ticket_ids=[],
+                denial_reports=[],
+                emit=collect_event,
+            )
         )
     )
     return sent_events

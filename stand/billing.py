@@ -31,8 +31,8 @@ def _subject() -> str:
 
 
 @billing.tool()
-def list_my_charges(limit: int = 6) -> dict:
+async def list_my_charges(limit: int = 6) -> dict:
     """The calling subscriber's latest charges: month, bill line, amount."""
     sub = _subject()
-    months = store.charges(sub, max(1, min(limit, 24)))
+    months = await store.charges(sub, max(1, min(limit, 24)))
     return {"subscriber_id": sub, "charges": months}

@@ -17,7 +17,7 @@ from api.adapters.mcp_client import McpPool
 from api.adapters.pep import Pep
 from api.adapters.tokens import Tokens
 from api.turn import permissions
-from core import config, db
+from core import config
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -124,10 +124,6 @@ async def open_session(login: str) -> Session:
         # request.
         pep=Pep(session_id, tokens),
         session_id=session_id,
-    )
-    db.execute(
-        "insert into sessions(session_id, login, sub) values (%s, %s, %s)",
-        (session.session_id, login, user.sub),
     )
     SESSIONS[session.session_id] = session
     # The rights this session got: what its models will be able to see.

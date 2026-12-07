@@ -16,6 +16,7 @@ from api.repositories import audit
 from api.repositories.audit import AuditOutcome
 from api.turn.state import Turn
 from core import config
+from tests.integration.pool import await_with_pool
 from tests.integration.stub_mcp import StubMcpPool, make_turn
 
 ANNA_SUB = config.USERS["anna-client"].sub
@@ -41,7 +42,9 @@ def call_wrapped_tool(turn: Turn, tool_name: str, input_json: str) -> None:
     """Call the tool through its wrapper, the way the agent SDK does."""
     tool = wrap.build_agent_tool(turn, tool_name)
     # The wrapper never reads the run context, so the test passes none.
-    asyncio.run(tool.on_invoke_tool(None, input_json))  # pyright: ignore[reportArgumentType]
+    asyncio.run(
+        await_with_pool(tool.on_invoke_tool(None, input_json))  # pyright: ignore[reportArgumentType]
+    )
 
 
 def fetch_recorded_rows(
@@ -51,7 +54,7 @@ def fetch_recorded_rows(
     # Each test's turn has a trace of its own, so only its rows come back.
     return [
         {field: item[field] for field in fields}
-        for item in audit.trace(turn.trace_id)
+        for item in asyncio.run(await_with_pool(audit.trace(turn.trace_id)))
         if item["source"] == table
     ]
 

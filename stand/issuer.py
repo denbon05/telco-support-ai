@@ -74,7 +74,7 @@ async def token_endpoint(request: Request) -> JSONResponse:
     resource = body.get("resource", "")
     ttl = int(body.get("ttl_sec", TOKEN_TTL_SEC))
 
-    user = db.fetchone(
+    user = await db.fetchone(
         "SELECT sub, role, scopes FROM users WHERE login = %s", (user_name,)
     )
     if user is None or not resource:
