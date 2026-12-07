@@ -1,12 +1,17 @@
 """The write-path policy on the real Dogwood authorizer. No services are needed.
 
-The PDP's own checks and its reasons are covered by smoke group 4.
+The PDP's own checks and its reasons are covered by the e2e tests.
 """
 
 import pytest
 from dogwood import native
 
-from pdp.service import POLICY_FILE, SCHEMA_FILE
+from pdp.service import (
+    POLICY_FILE,
+    SCHEMA_FILE,
+    PolicyService,
+    SubjectMismatchError,
+)
 
 PRINCIPAL = 'Tel::OAuthUser::"u_4f2a"'
 RESOURCE = 'Tel::Gateway::"pdp"'
@@ -116,3 +121,20 @@ def test_policy_decides_the_last_request(requests, expected_last_decision):
     ]
 
     assert decisions[-1] == expected_last_decision
+
+
+ANNA_SUBJECT = {
+    "sub": "u_4f2a",
+    "role": "client",
+    "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+}
+
+
+def test_reopening_a_session_keeps_it_for_the_same_subject_only():
+    """A second open keeps the session's history; another subject is refused."""
+    service = PolicyService()
+    session = service.open_session("s_1", ANNA_SUBJECT)
+
+    assert service.open_session("s_1", dict(ANNA_SUBJECT)) is session
+    with pytest.raises(SubjectMismatchError):
+        service.open_session("s_1", {**ANNA_SUBJECT, "sub": "u_9c1e"})
