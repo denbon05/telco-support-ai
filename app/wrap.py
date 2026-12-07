@@ -50,7 +50,11 @@ async def create_card(
     Return what the model reads: the card, or the denial.
     """
     card = cards.build_new_card(
-        session, prepared["action"], prepared["details"], prepared["view"]
+        session_id=session.session_id,
+        sub=session.user.sub,
+        action=prepared["action"],
+        details=prepared["details"],
+        view=prepared["view"],
     )
     # The PDP decides whether this card may exist at all.
     decision = await pep_of(session).prepare(card, guard_ok=session.guard_ok)
@@ -58,7 +62,7 @@ async def create_card(
         # Nothing is stored, so the session's previous pending card stays
         # live.
         return deny_tool_call(session, tool_name, args, decision.reason)
-    cards.store_card(session, card)
+    cards.store_card(card, trace_id=session.trace_id)
     logger.info("card_created", action=card.action, pending_id=card.pending_id)
     return {"card_created": True, "card": card.view, "next": CARD_NEXT_STEP}
 

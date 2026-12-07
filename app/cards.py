@@ -72,7 +72,7 @@ def to_json(value: dict) -> str:
 
 
 def build_new_card(
-    session: Session, action: str, details: dict, view: dict
+    *, session_id: str, sub: str, action: str, details: dict, view: dict
 ) -> Card:
     """Return a new pending card for the session, not stored yet."""
     return Card(
@@ -80,13 +80,13 @@ def build_new_card(
         action=action,
         details=details,
         view=view,
-        session_id=session.session_id,
-        sub=session.user.sub,
+        session_id=session_id,
+        sub=sub,
     )
 
 
-def store_card(session: Session, card: Card) -> None:
-    """Store the card as the session's pending one."""
+def store_card(card: Card, *, trace_id: str | None) -> None:
+    """Store the card as its session's pending one."""
     with db.connect() as conn, conn.cursor() as cur:
         # A session waits for one answer at a time: the new card replaces
         # the one still pending.
@@ -117,7 +117,7 @@ def store_card(session: Session, card: Card) -> None:
                 to_json(card.details),
                 to_json(card.view),
                 # The turn that created the card, NULL outside a turn.
-                session.trace_id or None,
+                trace_id or None,
                 config.CARD_TTL_SEC,
             ),
         )
@@ -129,8 +129,14 @@ def store_card(session: Session, card: Card) -> None:
 # POST-QA: remove; the callers use build_new_card and store_card.
 def create(session: Session, action: str, details: dict, view: dict) -> Card:
     """Store a new pending card for the session and return it."""
-    card = build_new_card(session, action, details, view)
-    store_card(session, card)
+    card = build_new_card(
+        session_id=session.session_id,
+        sub=session.user.sub,
+        action=action,
+        details=details,
+        view=view,
+    )
+    store_card(card, trace_id=session.trace_id)
     return card
 
 

@@ -174,7 +174,7 @@ def test_prepare_stores_a_card_the_policy_allows(
     monkeypatch.setattr(
         wrap.cards,
         "store_card",
-        lambda _session, card: stored_cards.append(card),
+        lambda card, *, trace_id: stored_cards.append(card),
     )
     mcp_pool = StubMcpPool(
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
