@@ -20,7 +20,7 @@ from tests.e2e.clients import (
 
 def test_issuer_token_verifies_with_its_published_keys():
     """The token is signed by a published key, for the server it names."""
-    token = issue_token("anna", "crm")
+    token = issue_token("anna-client", "crm")
     with build_http_client() as http:
         published_keys = jwt.PyJWKSet.from_dict(
             http.get(f"{config.ISSUER_URL}/jwks.json").json()
@@ -68,7 +68,7 @@ def test_token_for_the_server_opens_it(resource_key, expected_tool_names):
     """A token issued for an MCP server lists that server's tools."""
 
     async def list_tool_names() -> set[str]:
-        token = issue_token("anna", resource_key)
+        token = issue_token("anna-client", resource_key)
         async with connect_mcp(
             resource_key=resource_key, token=token
         ) as mcp_client:
@@ -82,7 +82,7 @@ def test_kb_search_returns_articles():
     """A search answers with articles that name their source."""
 
     async def search() -> dict:
-        token = issue_token("anna", "kb")
+        token = issue_token("anna-client", "kb")
         async with connect_mcp(resource_key="kb", token=token) as mcp_client:
             return await call_tool(
                 mcp_client,

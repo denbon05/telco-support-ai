@@ -32,7 +32,7 @@ async def crm_subscriber(request: Request) -> JSONResponse:
             "phone": record["phone"],
             "email": record["email"],
             "tariff": record["tariff"],
-            "balance_rub": float(record["balance_rub"]),
+            "balance": float(record["balance"]),
             "services": store.subscriber_services(sub),
         }
     )

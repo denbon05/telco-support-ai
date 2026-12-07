@@ -34,11 +34,11 @@ def guardrail_down() -> Iterator[None]:
 
 @pytest.mark.usefixtures("clean_mocks")
 def test_card_waits_while_the_guardrail_is_down(prepare_card):
-    """A «да» without a text check is refused; once it is back, it executes."""
-    session_id = open_chat_session_id("anna")
+    """A "yes" without a text check is refused; once it is back, it executes."""
+    session_id = open_chat_session_id("anna-client")
     pending_id = prepare_card(
         session_id=session_id,
-        login="anna",
+        login="anna-client",
         action="tariff_change",
         details={"tariff": GAMING_TARIFF},
     )

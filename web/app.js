@@ -1,19 +1,19 @@
-/* Чат-фронтенд (готовое): SSE-поток хода оркестратора + карточка действия.
+/* The web chat: the SSE stream of an orchestrator turn and the action card.
  *
- * Оркестратор присылает события:
- *   {type:"plan", agents:[...]}            — план: какие доменные агенты пошли
- *   {type:"card", pending_id, card}        — карточка действия, ждём подтверждение
- *   {type:"reply", text, sources?}         — финальный ответ
- *   {type:"error", detail}                 — сбой хода
- *   {type:"done", trace_id}                — ход завершён, id хода в журналах
+ * The orchestrator sends these events:
+ *   {type:"plan", agents:[...]}            the plan: which agents run
+ *   {type:"card", pending_id, card}        an action card that waits for a confirmation
+ *   {type:"reply", text, sources?}         the final reply
+ *   {type:"error", detail}                 the turn failed
+ *   {type:"done", trace_id}                the turn ended, its id in the journals
  *
- * Подтверждение: POST /api/cards/{pending_id}/decision {"answer":"yes"|"no"}.
+ * A confirmation: POST /api/cards/{pending_id}/decision {"answer":"yes"|"no"}.
  */
 const BACKEND = 'http://127.0.0.1:8000';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// Ответ модели приходит в markdown: жирный и маркеры списка, остальное выводится как текст.
+// The model replies in markdown: bold and list markers are rendered, the rest is shown as text.
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-*] /gm, '• ');
 const log = $('log');
 let sessionId = null;
@@ -42,12 +42,12 @@ function addCard(pendingId, card) {
     .filter(([k, v]) => typeof v !== 'object' && k !== 'action' && k !== 'ttl_sec')
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('');
   div.innerHTML = `
-    <h4>Требуется подтверждение</h4>
+    <h4>Please confirm</h4>
     <table>${rows}</table>
-    <div class="ttl">истекает через ${esc(card.ttl_sec || 120)} с · действие: ${esc(card.action || '')}</div>
+    <div class="ttl">expires in ${esc(card.ttl_sec || 120)} s · action: ${esc(card.action || '')}</div>
     <div class="btns">
-      <button class="yes">Подтверждаю</button>
-      <button>Отменить</button>
+      <button class="yes">Confirm</button>
+      <button>Cancel</button>
     </div>`;
   const [yes, no] = div.querySelectorAll('button');
   const decide = async answer => {
@@ -59,7 +59,7 @@ function addCard(pendingId, card) {
       body: JSON.stringify({ session_id: sessionId, answer }),
     });
     const data = await r.json();
-    addMsg('bot', data.text || `исход: ${data.outcome || data.detail || '?'}`);
+    addMsg('bot', data.text || `outcome: ${data.outcome || data.detail || '?'}`);
   };
   yes.onclick = () => decide('yes');
   no.onclick = () => decide('no');
@@ -75,15 +75,15 @@ async function openSession() {
     body: JSON.stringify({ user }),
   });
   const data = await r.json();
-  if (data.error) { addMsg('sys', `не удалось открыть сессию: ${data.error}`); return; }
+  if (data.error) { addMsg('sys', `couldn't open a session: ${data.error}`); return; }
   sessionId = data.session_id;
-  $('session-state').textContent = `сессия ${sessionId}`;
+  $('session-state').textContent = `session ${sessionId}`;
   $('session-sub').textContent = `${data.name} · ${data.role}`;
   $('text').disabled = false;
   $('send').disabled = false;
-  $('tools').innerHTML = `<b>Видимые инструменты (${(data.visible_tools || []).length})</b>` +
+  $('tools').innerHTML = `<b>Visible tools (${(data.visible_tools || []).length})</b>` +
     (data.visible_tools || []).map(t => `<div class="t">${esc(t)}</div>`).join('');
-  addMsg('sys', `сессия открыта для ${data.name} (${data.role})`);
+  addMsg('sys', `session opened for ${data.name} (${data.role})`);
 }
 
 async function send(text) {
@@ -111,17 +111,17 @@ async function send(text) {
       }
     }
   } catch (e) {
-    addMsg('sys', `сеть: ${e}`);
+    addMsg('sys', `network: ${e}`);
   } finally {
     busy = false; $('send').disabled = false;
   }
 }
 
 function handleEvent(ev) {
-  if (ev.type === 'plan') addMsg('sys', `план: ${ev.agents.join(' → ')}`);
+  if (ev.type === 'plan') addMsg('sys', `plan: ${ev.agents.join(' → ')}`);
   else if (ev.type === 'card') addCard(ev.pending_id, ev.card);
-  else if (ev.type === 'reply') addMsg('bot', ev.text, ev.sources?.length ? `источники: ${ev.sources.join(', ')}` : null);
-  else if (ev.type === 'error') addMsg('sys', `ошибка хода: ${ev.detail}`);
+  else if (ev.type === 'reply') addMsg('bot', ev.text, ev.sources?.length ? `sources: ${ev.sources.join(', ')}` : null);
+  else if (ev.type === 'error') addMsg('sys', `turn failed: ${ev.detail}`);
 }
 
 $('form').onsubmit = e => {

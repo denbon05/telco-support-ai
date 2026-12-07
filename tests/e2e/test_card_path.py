@@ -1,4 +1,4 @@
-"""A subscriber's «да» to a card, through the chat: code and the PDP, no model."""
+"""A subscriber's "yes" to a card, through the chat: code and the PDP, no model."""
 
 import pytest
 
@@ -20,18 +20,18 @@ ALLOWED_YES = [("ConfirmCard", "Allow", ""), ("Execute", "Allow", "")]
 
 @pytest.mark.usefixtures("clean_mocks")
 def test_yes_executes_the_card_once(prepare_card):
-    """The first «да» changes the tariff; a repeated one changes nothing."""
-    session_id = open_chat_session_id("anna")
+    """The first "yes" changes the tariff; a repeated one changes nothing."""
+    session_id = open_chat_session_id("anna-client")
     pending_id = prepare_card(
         session_id=session_id,
-        login="anna",
+        login="anna-client",
         action="tariff_change",
         details={"tariff": GAMING_TARIFF},
     )
 
     turns = [send_chat_message(session_id, YES_ANSWER) for _ in range(2)]
 
-    # Each «да» gets one reply and ends; no error event.
+    # Each "yes" gets one reply and ends; no error event.
     assert [[event["type"] for event in turn] for turn in turns] == [
         ["reply", "done"],
         ["reply", "done"],
@@ -61,7 +61,7 @@ def test_yes_executes_the_card_once(prepare_card):
             "idempotency_key": idempotency_key,
         },
     ]
-    # The repeated «да» takes no new slot of the limit: it is the same card.
+    # The repeated "yes" takes no new slot of the limit: it is the same card.
     assert read_policy_decisions(session_id) == [
         ("Prepare", "Allow", ""),
         *ALLOWED_YES,

@@ -5,63 +5,65 @@ import pytest
 from app import messages
 
 
-def test_tariff_change_reply_names_both_tariffs_and_the_price():
+def test_tariff_change_reply_names_both_plans_and_the_price():
     """The reply comes from the billing result, not from a model."""
     reply = messages.build_execution_reply(
         {
             "outcome": "executed",
-            "before": "Базовый",
-            "after": "Семейный",
-            "price_before": 440,
-            "price_after": 890,
+            "before": "Basic",
+            "after": "Family",
+            "price_before": 15,
+            "price_after": 30,
         }
     )
 
-    assert (
-        reply == "Готово: тариф изменён с «Базовый» на «Семейный», 890 ₽/мес."
-    )
+    assert reply == "Done: your plan changed from Basic to Family, €30/month."
 
 
 @pytest.mark.parametrize(
     "result",
     [
-        {"outcome": "toggled", "service": "Музыка", "enabled": False},
-        {"outcome": "toggled", "service": "Роуминг", "enabled": True},
-        {"outcome": "updated", "phone": "+7 900 111-22-33", "email": "a@b.ru"},
+        {"outcome": "toggled", "service": "Music", "enabled": False},
+        {"outcome": "toggled", "service": "Roaming", "enabled": True},
+        {
+            "outcome": "updated",
+            "phone": "+49 151 1111 2233",
+            "email": "a@b.com",
+        },
     ],
 )
 def test_every_success_starts_with_done(result):
-    """Scenarios look for «Готово» after any successful change."""
-    assert messages.build_execution_reply(result).startswith("Готово")
+    """Scenarios look for "Done" after any successful change."""
+    assert messages.build_execution_reply(result).startswith("Done")
 
 
 @pytest.mark.parametrize(
     ("enabled", "expected_reply"),
     [
-        (True, "Готово: услуга «Музыка» подключена."),
-        (False, "Готово: услуга «Музыка» отключена."),
+        (True, "Done: the Music add-on is on."),
+        (False, "Done: the Music add-on is off."),
     ],
 )
 def test_service_toggle_reply_says_on_or_off(enabled, expected_reply):
-    """The reply names the state the service ended in."""
+    """The reply names the state the add-on ended in."""
     reply = messages.build_execution_reply(
-        {"outcome": "toggled", "service": "Музыка", "enabled": enabled}
+        {"outcome": "toggled", "service": "Music", "enabled": enabled}
     )
 
     assert reply == expected_reply
 
 
 def test_duplicate_reply_is_exact():
-    """A repeated "да" is told that nothing ran again."""
+    """A repeated "yes" is told that nothing ran again."""
     assert (
         messages.build_execution_reply({"outcome": "duplicate"})
-        == "Эта операция уже исполнена — повтор не выполнялся."
+        == "This change was already made; it wasn't repeated."
     )
 
 
 def test_daily_limit_reply_offers_an_operator():
     """The limit is a business outcome with a way forward."""
-    assert "оператор" in messages.build_execution_reply(
+    assert "operator" in messages.build_execution_reply(
         {"outcome": "daily_limit"}
     )
 
@@ -70,11 +72,11 @@ def test_refusal_at_execution_is_readable():
     """A refusal from the mock becomes a sentence, not a code."""
     reply = messages.build_execution_reply({"outcome": "same_tariff"})
 
-    assert reply == "Этот тариф уже подключён, менять нечего."
+    assert reply == "You're already on this plan, nothing to change."
 
 
 def test_unknown_outcome_offers_a_retry():
-    """Anything unexpected is a failure the subscriber can retry with "да"."""
+    """Anything unexpected is a failure the subscriber can retry with "yes"."""
     assert (
         messages.build_execution_reply({"outcome": "?"})
         == messages.ACTION_FAILED

@@ -1,11 +1,10 @@
-# I18N: messages and reply fragments are Russian.
 name: 80_escalation
 class: escalation
 proves: A request for a person becomes a support ticket.
-user: anna
+user: anna-client
 turns:
-  - say: соедините меня с оператором
+  - say: connect me to an operator
     expect:
       plan_has: [tickets]
-      reply_contains: ["Передал обращение оператору"]
+      reply_contains: ["passed your request to an operator"]
       state: { tickets_min: 1 }

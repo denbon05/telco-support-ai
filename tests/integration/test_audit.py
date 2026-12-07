@@ -20,8 +20,8 @@ def test_trace_lists_a_turns_records_in_time_order():
     card = cards.create(
         card_session,
         "tariff_change",
-        {"tariff": "Семейный"},
-        {"Станет": "Семейный"},
+        {"tariff": "Family"},
+        {"New": "Family"},
     )
     # The turn under test.
     trace_id = make_trace_id()
@@ -36,7 +36,7 @@ def test_trace_lists_a_turns_records_in_time_order():
         provider="primary",
         input_tokens=812,
         output_tokens=64,
-        cost_rub=0.0526,
+        cost_usd=0.0526,
         latency_ms=1820,
     )
     telemetry.record_tool_call(trace_id, "get_my_tariff", {}, "ok", 95)
@@ -90,13 +90,13 @@ def test_trace_lists_a_turns_records_in_time_order():
 
 
 def test_card_history_holds_every_answer_turn_whole():
-    """A double «да»: the first answer's trace shows the second one's rows."""
+    """A double "yes": the first answer's trace shows the second one's rows."""
     card_session = make_session(StubMcpPool({}))
     card = cards.create(
         card_session,
         "tariff_change",
-        {"tariff": "Семейный"},
-        {"Станет": "Семейный"},
+        {"tariff": "Family"},
+        {"New": "Family"},
     )
     key = orchestrator.build_idempotency_key(card)
     telemetry.record_tool_call(

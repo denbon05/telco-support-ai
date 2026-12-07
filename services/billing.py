@@ -16,21 +16,23 @@ from services import store
 billing = make_mcp_server(
     "billing",
     resource=RESOURCES["billing"],
-    instructions="Списания абонента. Субъект определяется токеном вызова.",
+    instructions=(
+        "The subscriber's charges. The token of the call names the subscriber."
+    ),
 )
 
 
 def _subject() -> str:
     at = get_access_token()
     assert at is not None and at.subject, (
-        "инструмент вызван без аутентифицированного токена"
+        "the tool was called without a verified token"
     )
     return at.subject
 
 
 @billing.tool()
 def list_my_charges(limit: int = 6) -> dict:
-    """Последние списания вызывающего абонента: месяц, строка счёта, сумма."""
+    """The calling subscriber's latest charges: month, bill line, amount."""
     sub = _subject()
     months = store.charges(sub, max(1, min(limit, 24)))
     return {"subscriber_id": sub, "charges": months}

@@ -47,11 +47,11 @@ def seed() -> dict:
 
         for tariff in demo["tariffs"]:
             cur.execute(
-                "insert into tariffs(name, price_rub, data_gb, description, available)"
+                "insert into tariffs(name, price, data_gb, description, available)"
                 " values (%s, %s, %s, %s, %s)",
                 (
                     tariff["name"],
-                    tariff["price_rub"],
+                    tariff["price"],
                     tariff["data_gb"],
                     tariff["description"],
                     tariff["available"],
@@ -76,7 +76,7 @@ def seed() -> dict:
             )
         for subscriber in demo["subscribers"]:
             cur.execute(
-                "insert into subscribers(sub, login, name, phone, email, tariff, balance_rub)"
+                "insert into subscribers(sub, login, name, phone, email, tariff, balance)"
                 " values (%s, %s, %s, %s, %s, %s, %s)",
                 (
                     subscriber["sub"],
@@ -85,34 +85,34 @@ def seed() -> dict:
                     subscriber["phone"],
                     subscriber.get("email"),
                     subscriber["tariff"],
-                    subscriber["balance_rub"],
+                    subscriber["balance"],
                 ),
             )
             login_by_sub[subscriber["sub"]] = subscriber["login"]
             for svc in subscriber.get("services", []):
                 price = next(
                     (
-                        catalog_item["price_rub"]
+                        catalog_item["price"]
                         for catalog_item in demo["service_catalog"]
                         if catalog_item["name"] == svc["name"]
                     ),
                     0,
                 )
                 cur.execute(
-                    "insert into subscriber_services(sub, service, enabled, price_rub)"
+                    "insert into subscriber_services(sub, service, enabled, price)"
                     " values (%s, %s, %s, %s)",
                     (subscriber["sub"], svc["name"], svc["enabled"], price),
                 )
 
         for charge in demo["charges"]:
             cur.execute(
-                "insert into billing_events(sub, month, label, amount_rub)"
+                "insert into billing_events(sub, month, label, amount)"
                 " values (%s, %s, %s, %s)",
                 (
                     charge["sub"],
                     charge["month"],
                     charge["label"],
-                    charge["amount_rub"],
+                    charge["amount"],
                 ),
             )
 

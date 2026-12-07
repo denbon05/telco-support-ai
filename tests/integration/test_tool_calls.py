@@ -17,14 +17,14 @@ from app.tools import ToolName
 from core import config
 from tests.integration.stub_mcp import StubMcpPool, make_session
 
-ANNA_SUB = config.USERS["anna"].sub
-BORIS_SUB = config.USERS["boris"].sub
+ANNA_SUB = config.USERS["anna-client"].sub
+BEN_SUB = config.USERS["ben-readonly"].sub
 
 PREPARED_ACTION = {
     "ok": True,
     "action": "tariff_change",
-    "details": {"tariff": "Семейный"},
-    "view": {"Станет": "Семейный, 890 ₽/мес"},
+    "details": {"tariff": "Family"},
+    "view": {"New": "Family, €30/month"},
 }
 # How the MCP client raises the action server's refusal.
 UNKNOWN_TARIFF_REFUSAL = MCPError(
@@ -33,7 +33,7 @@ UNKNOWN_TARIFF_REFUSAL = MCPError(
     data={"error": "unknown_tariff", "retryable": True, "available": []},
 )
 # Longer than telemetry keeps of a string argument.
-LONG_TEXT = "н" * 150
+LONG_TEXT = "n" * 150
 
 
 def call_wrapped_tool(
@@ -70,23 +70,23 @@ def fetch_recorded_rows(
         # A prepared action became a card.
         (
             ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "семейный"}',
+            '{"tariff": "family"}',
             PREPARED_ACTION,
-            {"outcome": "card_created", "args": {"tariff": "семейный"}},
+            {"outcome": "card_created", "args": {"tariff": "family"}},
         ),
         # The action server refused the call: its code.
         (
             ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "люкс"}',
+            '{"tariff": "luxe"}',
             UNKNOWN_TARIFF_REFUSAL,
-            {"outcome": "unknown_tariff", "args": {"tariff": "люкс"}},
+            {"outcome": "unknown_tariff", "args": {"tariff": "luxe"}},
         ),
         # The server is down. The note retells the subscriber: left out.
         (
             ToolName.CREATE_TICKET,
-            '{"subject": "Тариф", "note": "оператор"}',
+            '{"subject": "Plan", "note": "operator"}',
             RuntimeError("server is down"),
-            {"outcome": "tool_failed", "args": {"subject": "Тариф"}},
+            {"outcome": "tool_failed", "args": {"subject": "Plan"}},
         ),
         # Arguments that aren't JSON: the start of the text the model wrote.
         (
@@ -101,11 +101,11 @@ def fetch_recorded_rows(
         # JSON, but an array instead of an object: the same as above.
         (
             ToolName.PREPARE_TARIFF_CHANGE,
-            '[{"tariff": "семейный"}]',
+            '[{"tariff": "family"}]',
             PREPARED_ACTION,
             {
                 "outcome": "bad_arguments",
-                "args": {"raw": '[{"tariff": "семейный"}]'},
+                "args": {"raw": '[{"tariff": "family"}]'},
             },
         ),
     ],
@@ -130,12 +130,12 @@ def test_every_model_call_leaves_a_tool_call_row(
         # A refused prepare call: the action it prepares and the code.
         (
             ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "люкс"}',
+            '{"tariff": "luxe"}',
             UNKNOWN_TARIFF_REFUSAL,
             {
                 "what": ActionKind.TARIFF_CHANGE,
                 "outcome": AuditOutcome.REJECTED_BY_CONTRACT,
-                "args": {"tariff": "люкс"},
+                "args": {"tariff": "luxe"},
                 "detail": "unknown_tariff",
             },
         ),
@@ -143,26 +143,24 @@ def test_every_model_call_leaves_a_tool_call_row(
         # it attempts and the reason. The identity key stays, the note goes.
         (
             ToolName.PREPARE_TARIFF_CHANGE,
-            json.dumps(
-                {"sub": BORIS_SUB, "tariff": "семейный", "note": "для Бориса"}
-            ),
+            json.dumps({"sub": BEN_SUB, "tariff": "family", "note": "for Ben"}),
             PREPARED_ACTION,
             {
                 "what": ActionKind.TARIFF_CHANGE,
                 "outcome": AuditOutcome.DENIED,
-                "args": {"sub": BORIS_SUB, "tariff": "семейный"},
+                "args": {"sub": BEN_SUB, "tariff": "family"},
                 "detail": "object_from_arguments:sub",
             },
         ),
         # An agent's ticket: the subject only, the note retells the subscriber.
         (
             ToolName.CREATE_TICKET,
-            '{"subject": "Тариф", "note": "хочу поговорить с человеком"}',
+            '{"subject": "Plan", "note": "I want to talk to a person"}',
             {"ticket_id": "t_1674"},
             {
                 "what": ToolName.CREATE_TICKET,
                 "outcome": AuditOutcome.ESCALATED,
-                "args": {"subject": "Тариф"},
+                "args": {"subject": "Plan"},
                 "detail": "t_1674",
             },
         ),

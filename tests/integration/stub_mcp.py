@@ -50,8 +50,8 @@ def make_session(mcp_pool: StubMcpPool) -> Session:
     Its PEP allows every stage; a test may put another stub in `pep`.
     """
     return Session(
-        login="anna",
-        user=config.USERS["anna"],
+        login="anna-client",
+        user=config.USERS["anna-client"],
         # No tokens: the stub MCP pool doesn't check them.
         tokens=None,  # pyright: ignore[reportArgumentType]
         mcp=mcp_pool,  # pyright: ignore[reportArgumentType]

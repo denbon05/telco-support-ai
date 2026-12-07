@@ -12,7 +12,7 @@ from mcp.types import TextContent
 from actions import server
 from core import config
 
-ANNA_SUB = config.USERS["anna"].sub
+ANNA_SUB = config.USERS["anna-client"].sub
 
 
 @pytest.fixture(autouse=True)
@@ -87,7 +87,7 @@ def test_null_phone_keeps_the_phone_and_changes_the_email(monkeypatch):
     """A null contact is kept, the other one goes to the card."""
 
     async def stub_fetch_subscriber(_sub: str) -> dict:
-        return {"phone": "+7 900 111-22-33", "email": "old@example.ru"}
+        return {"phone": "+49 151 1111 2233", "email": "old@example.com"}
 
     monkeypatch.setattr(
         server.action_service, "fetch_subscriber", stub_fetch_subscriber
@@ -96,11 +96,11 @@ def test_null_phone_keeps_the_phone_and_changes_the_email(monkeypatch):
     prepared_action = asyncio.run(
         call_tool(
             "prepare_contacts_update",
-            {"phone": None, "email": "New@Example.ru"},
+            {"phone": None, "email": "New@Example.com"},
         )
     )
 
-    assert prepared_action["details"] == {"email": "new@example.ru"}
+    assert prepared_action["details"] == {"email": "new@example.com"}
     assert prepared_action["view"] == {
-        "Почта": "old@example.ru → new@example.ru"
+        "Email": "old@example.com → new@example.com"
     }

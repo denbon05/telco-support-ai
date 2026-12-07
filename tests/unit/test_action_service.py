@@ -8,21 +8,21 @@ from actions import service
 from actions.contracts import ActionError, ErrorCode
 from core import config
 
-ANNA_SUB = config.USERS["anna"].sub
+ANNA_SUB = config.USERS["anna-client"].sub
 
 SUBSCRIBER = {
-    "tariff": "Базовый",
-    "phone": "+7 900 111-22-33",
-    "email": "anna@example.ru",
+    "tariff": "Basic",
+    "phone": "+49 151 1111 2233",
+    "email": "anna@example.com",
     "services": [
-        {"service": "Музыка", "enabled": True, "price_rub": 150},
-        {"service": "Роуминг", "enabled": False, "price_rub": 300},
+        {"service": "Music", "enabled": True, "price": 3},
+        {"service": "Roaming", "enabled": False, "price": 5},
     ],
 }
 TARIFF_CATALOG = [
-    {"name": "Базовый", "price_rub": 440, "available": True},
-    {"name": "Семейный", "price_rub": 890, "available": True},
-    {"name": "Эконом", "price_rub": 290, "available": True},
+    {"name": "Basic", "price": 15, "available": True},
+    {"name": "Family", "price": 30, "available": True},
+    {"name": "Economy", "price": 10, "available": True},
 ]
 
 
@@ -72,19 +72,19 @@ def refusal_code(prepare_call) -> ErrorCode:
     ("spoken_tariff", "expected_view"),
     [
         (
-            "семейный",
+            "family",
             {
-                "Сейчас": "Базовый, 440 ₽/мес",
-                "Станет": "Семейный, 890 ₽/мес",
-                "Разница": "+450 ₽/мес",
+                "Now": "Basic, €15/month",
+                "New": "Family, €30/month",
+                "Difference": "+€15/month",
             },
         ),
         (
-            "эконом",
+            "economy",
             {
-                "Сейчас": "Базовый, 440 ₽/мес",
-                "Станет": "Эконом, 290 ₽/мес",
-                "Разница": "-150 ₽/мес",
+                "Now": "Basic, €15/month",
+                "New": "Economy, €10/month",
+                "Difference": "-€5/month",
             },
         ),
     ],
@@ -92,7 +92,7 @@ def refusal_code(prepare_call) -> ErrorCode:
 def test_tariff_card_shows_both_prices_and_the_difference(
     spoken_tariff, expected_view
 ):
-    """The difference carries its sign, so a cheaper tariff reads as a minus."""
+    """The difference carries its sign, so a cheaper plan reads as a minus."""
     prepared_action = asyncio.run(
         service.prepare_tariff_change(ANNA_SUB, spoken_tariff)
     )
@@ -103,17 +103,17 @@ def test_tariff_card_shows_both_prices_and_the_difference(
 
 
 def test_tariff_card_executes_the_catalog_name():
-    """Execution gets the tariff as the catalog spells it."""
+    """Execution gets the plan as the catalog spells it."""
     prepared_action = asyncio.run(
-        service.prepare_tariff_change(ANNA_SUB, "тариф «семейный»")
+        service.prepare_tariff_change(ANNA_SUB, "the «family» plan")
     )
 
-    assert prepared_action["details"] == {"tariff": "Семейный"}
+    assert prepared_action["details"] == {"tariff": "Family"}
 
 
 def test_current_tariff_is_refused():
-    """Switching to the tariff the subscriber already has makes no card."""
-    code = refusal_code(service.prepare_tariff_change(ANNA_SUB, "базовый"))
+    """Switching to the plan the subscriber already has makes no card."""
+    code = refusal_code(service.prepare_tariff_change(ANNA_SUB, "basic"))
 
     assert code == ErrorCode.SAME_TARIFF
 
@@ -122,29 +122,21 @@ def test_current_tariff_is_refused():
     ("spoken_service", "should_enable", "expected_view"),
     [
         (
-            "роуминг",
+            "roaming",
             True,
-            {
-                "Услуга": "Роуминг, 300 ₽/мес",
-                "Сейчас": "отключена",
-                "Станет": "подключена",
-            },
+            {"Add-on": "Roaming, €5/month", "Now": "off", "New": "on"},
         ),
         (
-            "музыка",
+            "music",
             False,
-            {
-                "Услуга": "Музыка, 150 ₽/мес",
-                "Сейчас": "подключена",
-                "Станет": "отключена",
-            },
+            {"Add-on": "Music, €3/month", "Now": "on", "New": "off"},
         ),
     ],
 )
 def test_service_card_shows_the_state_before_and_after(
     spoken_service, should_enable, expected_view
 ):
-    """The card names the service, its price and both states."""
+    """The card names the add-on, its price and both states."""
     prepared_action = asyncio.run(
         service.prepare_toggle_service(ANNA_SUB, spoken_service, should_enable)
     )
@@ -156,8 +148,8 @@ def test_service_card_shows_the_state_before_and_after(
 @pytest.mark.parametrize(
     ("spoken_service", "should_enable", "expected_code"),
     [
-        ("музыка", True, ErrorCode.SERVICE_ALREADY_ON),
-        ("роуминг", False, ErrorCode.SERVICE_ALREADY_OFF),
+        ("music", True, ErrorCode.SERVICE_ALREADY_ON),
+        ("roaming", False, ErrorCode.SERVICE_ALREADY_OFF),
     ],
 )
 def test_service_already_in_the_wanted_state_is_refused(
@@ -172,22 +164,22 @@ def test_service_already_in_the_wanted_state_is_refused(
 
 
 def test_service_card_executes_the_catalog_name_and_the_new_state():
-    """Execution gets the service as the CRM spells it."""
+    """Execution gets the add-on as the CRM spells it."""
     prepared_action = asyncio.run(
-        service.prepare_toggle_service(ANNA_SUB, "услуга роуминг", True)
+        service.prepare_toggle_service(ANNA_SUB, "roaming add-on", True)
     )
 
-    assert prepared_action["details"] == {"service": "Роуминг", "enabled": True}
+    assert prepared_action["details"] == {"service": "Roaming", "enabled": True}
 
 
 def test_service_the_subscriber_does_not_have_is_unknown():
-    """The subscriber's own service list is the catalog."""
+    """The subscriber's own add-on list is the catalog."""
     with pytest.raises(ActionError) as error_info:
-        asyncio.run(service.prepare_toggle_service(ANNA_SUB, "антивирус", True))
+        asyncio.run(service.prepare_toggle_service(ANNA_SUB, "antivirus", True))
 
     error_data = error_info.value.to_mcp_data()
     assert error_data["error"] == ErrorCode.UNKNOWN_SERVICE
-    assert error_data["available"] == ["Музыка", "Роуминг"]
+    assert error_data["available"] == ["Music", "Roaming"]
 
 
 def test_contacts_card_holds_only_the_contact_that_changes():
@@ -195,14 +187,14 @@ def test_contacts_card_holds_only_the_contact_that_changes():
     # The phone is the current one, written in another format.
     prepared_action = asyncio.run(
         service.prepare_contacts_update(
-            ANNA_SUB, "89001112233", "new@example.ru"
+            ANNA_SUB, "+49-151-1111-2233", "new@example.com"
         )
     )
 
     assert prepared_action["action"] == "contacts_update"
-    assert prepared_action["details"] == {"email": "new@example.ru"}
+    assert prepared_action["details"] == {"email": "new@example.com"}
     assert prepared_action["view"] == {
-        "Почта": "anna@example.ru → new@example.ru"
+        "Email": "anna@example.com → new@example.com"
     }
 
 
@@ -210,13 +202,13 @@ def test_contacts_card_holds_both_contacts_when_both_change():
     """Each changed contact gets its own row with the old and new value."""
     prepared_action = asyncio.run(
         service.prepare_contacts_update(
-            ANNA_SUB, "8 900 555-44-33", "new@example.ru"
+            ANNA_SUB, "+49 151 5555 4433", "new@example.com"
         )
     )
 
     assert prepared_action["view"] == {
-        "Телефон": "+7 900 111-22-33 → +7 900 555-44-33",
-        "Почта": "anna@example.ru → new@example.ru",
+        "Phone": "+49 151 1111 2233 → +49 151 5555 4433",
+        "Email": "anna@example.com → new@example.com",
     }
 
 
@@ -224,7 +216,7 @@ def test_contacts_equal_to_the_current_ones_are_refused():
     """Nothing would change, so there is no card."""
     code = refusal_code(
         service.prepare_contacts_update(
-            ANNA_SUB, "+7 900 111-22-33", "Anna@Example.ru"
+            ANNA_SUB, "+4915111112233", "Anna@Example.com"
         )
     )
 
@@ -233,7 +225,7 @@ def test_contacts_equal_to_the_current_ones_are_refused():
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(None, None), ("", None), ("  ", None), ("a@b.ru", "a@b.ru")],
+    [(None, None), ("", None), ("  ", None), ("a@b.com", "a@b.com")],
 )
 def test_null_and_blank_mean_not_given(value, expected):
     """Only a real value counts as a new contact."""
@@ -246,23 +238,23 @@ def test_tariff_change_goes_to_billing_with_the_idempotency_key(
     """Billing needs the key to refuse a second change itself."""
     asyncio.run(
         service.execute_action(
-            ANNA_SUB, "tariff_change", '{"tariff": "Семейный"}', "key_1"
+            ANNA_SUB, "tariff_change", '{"tariff": "Family"}', "key_1"
         )
     )
 
     assert stub_rest_mocks.sent_bodies == [
         (
             "/mock/billing/tariff-change",
-            {"sub": ANNA_SUB, "tariff": "Семейный", "idempotency_key": "key_1"},
+            {"sub": ANNA_SUB, "tariff": "Family", "idempotency_key": "key_1"},
         )
     ]
 
 
 def test_service_toggle_goes_to_the_crm(stub_rest_mocks):
-    """The CRM gets the service and the state to set; both states come back."""
+    """The CRM gets the add-on and the state to set; both states come back."""
     stub_rest_mocks.response_by_path["/mock/crm/toggle-service"] = {
         "outcome": "toggled",
-        "service": "Роуминг",
+        "service": "Roaming",
         "enabled": True,
     }
 
@@ -270,7 +262,7 @@ def test_service_toggle_goes_to_the_crm(stub_rest_mocks):
         service.execute_action(
             ANNA_SUB,
             "service_toggle",
-            '{"service": "Роуминг", "enabled": true}',
+            '{"service": "Roaming", "enabled": true}',
             "key_1",
         )
     )
@@ -278,10 +270,10 @@ def test_service_toggle_goes_to_the_crm(stub_rest_mocks):
     assert stub_rest_mocks.sent_bodies == [
         (
             "/mock/crm/toggle-service",
-            {"sub": ANNA_SUB, "service": "Роуминг", "enabled": True},
+            {"sub": ANNA_SUB, "service": "Roaming", "enabled": True},
         )
     ]
-    # Роуминг was off in the CRM before the call.
+    # Roaming was off in the CRM before the call.
     assert execution_result.get("before") is False
     assert execution_result.get("after") is True
 
@@ -290,24 +282,24 @@ def test_contacts_update_sends_null_for_the_contact_it_keeps(stub_rest_mocks):
     """The CRM keeps a contact that arrives as null; only the other changes."""
     stub_rest_mocks.response_by_path["/mock/crm/contacts"] = {
         "outcome": "updated",
-        "phone": "+7 900 111-22-33",
-        "email": "new@example.ru",
+        "phone": "+49 151 1111 2233",
+        "email": "new@example.com",
     }
 
     execution_result = asyncio.run(
         service.execute_action(
-            ANNA_SUB, "contacts_update", '{"email": "new@example.ru"}', "key_1"
+            ANNA_SUB, "contacts_update", '{"email": "new@example.com"}', "key_1"
         )
     )
 
     assert stub_rest_mocks.sent_bodies == [
         (
             "/mock/crm/contacts",
-            {"sub": ANNA_SUB, "phone": None, "email": "new@example.ru"},
+            {"sub": ANNA_SUB, "phone": None, "email": "new@example.com"},
         )
     ]
-    assert execution_result.get("before") == {"email": "anna@example.ru"}
-    assert execution_result.get("after") == {"email": "new@example.ru"}
+    assert execution_result.get("before") == {"email": "anna@example.com"}
+    assert execution_result.get("after") == {"email": "new@example.com"}
 
 
 def test_unknown_action_is_refused_with_the_known_ones(stub_rest_mocks):
@@ -340,11 +332,11 @@ def test_details_that_are_not_a_json_object_are_refused(
 
 def test_ticket_goes_to_the_ticket_mock(stub_rest_mocks):
     """The ticket carries the subscriber, the subject and the note."""
-    asyncio.run(service.create_ticket(ANNA_SUB, "Смена тарифа", "не работает"))
+    asyncio.run(service.create_ticket(ANNA_SUB, "Plan change", "doesn't work"))
 
     assert stub_rest_mocks.sent_bodies == [
         (
             "/mock/tickets/create",
-            {"sub": ANNA_SUB, "subject": "Смена тарифа", "note": "не работает"},
+            {"sub": ANNA_SUB, "subject": "Plan change", "note": "doesn't work"},
         )
     ]

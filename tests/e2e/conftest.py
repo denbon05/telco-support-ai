@@ -82,7 +82,7 @@ async def prepare_card_like_the_app(
         view={"action": action},
     )
     # The PDP keeps the session this opens: the api's PEP reopens it with the
-    # same subject on the first "да" and finds the card.
+    # same subject on the first "yes" and finds the card.
     decision = await Pep(session_id, tokens).prepare(card)
     assert decision.allowed, f"the PDP refused the card: {decision.reason}"
     store_card(card, trace_id=None)

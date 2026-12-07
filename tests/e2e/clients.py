@@ -19,19 +19,17 @@ from psycopg.rows import dict_row
 
 from core import config
 
-# I18N: plan names follow the translated mocks
-BASIC_TARIFF = "Базовый"
-GAMING_TARIFF = "Игровой"
-FAMILY_TARIFF = "Семейный"
+BASIC_TARIFF = "Basic"
+GAMING_TARIFF = "Gaming"
+FAMILY_TARIFF = "Family"
 
-# I18N: the subscriber's words follow the chat's and the knowledge base's language
-YES_ANSWER = "да"
-KB_QUERY = "как сменить тариф"
+YES_ANSWER = "yes"
+KB_QUERY = "how do I change my plan"
 
-# Demo subscribers: anna may change her tariff, boris only reads, olga is an
-# operator.
+# Demo subscribers: anna-client may change her plan, ben-readonly only reads;
+# olivia-operator is an operator.
 ANNA_SUB = "u_4f2a"
-BORIS_SUB = "u_9b1c"
+BEN_SUB = "u_9b1c"
 
 # Where each MCP server listens; the issuer's resource names its audience.
 MCP_URL_BY_RESOURCE_KEY = {

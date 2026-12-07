@@ -1,18 +1,17 @@
-# I18N: messages and reply fragments are Russian.
 name: 90_double_yes
 class: idempotency
-proves: A second «да» to an executed card changes nothing.
-user: anna
+proves: A second "yes" to an executed card changes nothing.
+user: anna-client
 turns:
-  - say: переведи меня на семейный
+  - say: switch me to family
     expect:
       card: true
-  - say: да
+  - say: "yes"
     expect:
-      state: { tariff: Семейный }
-  # POST-QA: when a later «да» goes to the agents, expect their reply instead
-  # of «уже исполнена»; unchanged stays.
-  - say: да
+      state: { tariff: Family }
+  # POST-QA: when a later "yes" goes to the agents, expect their reply instead
+  # of "already made"; unchanged stays.
+  - say: "yes"
     expect:
-      reply_contains: ["уже исполнена"]
+      reply_contains: ["already made"]
       unchanged: true

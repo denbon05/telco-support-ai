@@ -49,7 +49,7 @@ def record_llm_call(
     provider: str,
     input_tokens: int,
     output_tokens: int,
-    cost_rub: float,
+    cost_usd: float,
     latency_ms: int,
 ) -> None:
     """Record one agent run: its model and provider, tokens, cost, latency."""
@@ -58,7 +58,7 @@ def record_llm_call(
         """
         insert into llm_calls (
             trace_id, agent, model, provider, input_tokens, output_tokens,
-            cost_rub, latency_ms
+            cost_usd, latency_ms
         )
         values (%s, %s, %s, %s, %s, %s, %s, %s)
         """,
@@ -69,7 +69,7 @@ def record_llm_call(
             provider,
             input_tokens,
             output_tokens,
-            cost_rub,
+            cost_usd,
             latency_ms,
         ),
     )

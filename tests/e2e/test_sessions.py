@@ -9,7 +9,7 @@ from tests.e2e.clients import open_chat_session
 @pytest.mark.parametrize(
     ("login", "expected_status"),
     [
-        ("anna", httpx2.codes.OK),
+        ("anna-client", httpx2.codes.OK),
         # A login the issuer doesn't know.
         ("nobody", httpx2.codes.BAD_REQUEST),
     ],
@@ -30,11 +30,11 @@ def test_session_opens_for_known_users_only(login, expected_status):
     ("login", "tool_name", "is_visible"),
     [
         # A client with the write scope sees the card tools.
-        ("anna", "prepare_tariff_change", True),
+        ("anna-client", "prepare_tariff_change", True),
         # A client without it doesn't.
-        ("boris", "prepare_tariff_change", False),
+        ("ben-readonly", "prepare_tariff_change", False),
         # An operator sees another subscriber's overview.
-        ("olga", "get_subscriber_overview", True),
+        ("olivia-operator", "get_subscriber_overview", True),
     ],
 )
 def test_session_shows_the_tools_its_token_allows(login, tool_name, is_visible):

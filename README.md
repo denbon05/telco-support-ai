@@ -2,13 +2,13 @@
 
 A support chat for a mobile carrier's website, built from several narrow AI
 agents. It answers subscribers' questions about their plan, charges and rules
-with links to the knowledge base, and changes a plan, service or contact only
+with links to the knowledge base, and changes a plan, add-on or contact only
 after the subscriber confirms a card that shows exactly what will change.
 
 [![ci](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml)
 
-> **Status:** accepted; being reworked into its final form (English
-> throughout, a layered layout). The stand, the checks, the agents, actions,
+> **Status:** accepted; being reworked into its final form (a layered
+> layout). The stand, the checks, the agents, actions,
 > policies and the guardrail run; the end-to-end scenarios pass, and the
 > whole contour passed [acceptance](docs/reports/acceptance.md), a switch to
 > a second LLM provider included.
@@ -81,6 +81,8 @@ make stand            # the stand on :8100; keep it running
 
 Optional: the `LLM_SECONDARY_*` values in `.env` add a second provider that
 takes over when the first fails. `.env.example` shows the Gemini API free tier.
+`LLM_PRICE_USD_PER_1M` and `LLM_SECONDARY_PRICE_USD_PER_1M` are each
+provider's price per million tokens: every model call records its cost in USD.
 
 Then start the other processes, each in its own terminal: `make api`,
 `make actions`, `make pdp` and `make guardrail` (`GUARDRAIL_MODEL=1 make
@@ -91,9 +93,9 @@ Open http://127.0.0.1:8100 and pick a demo user:
 
 | User | Role | Can do |
 | --- | --- | --- |
-| `anna` | subscriber | read, and change her plan through a confirmation card |
-| `boris` | subscriber | read only |
-| `olga` | support operator | view subscribers, no changes |
+| `anna-client` | subscriber | read, and change her plan through a confirmation card |
+| `ben-readonly` | subscriber | read only |
+| `olivia-operator` | support operator | view subscribers, no changes |
 
 `make reset` restores the demo data at any time.
 
@@ -121,5 +123,4 @@ Open http://127.0.0.1:8100 and pick a demo user:
 
 Built as a project of the [Hexlet LLM developer program](https://ru.hexlet.io/programs/llm-developer).
 The stand comes from the course starter template. The project passed the
-course's automated checks and its mentor review. The chat and the knowledge
-base are in Russian for now; an English version is planned.
+course's automated checks and its mentor review.

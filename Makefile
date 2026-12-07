@@ -129,7 +129,7 @@ trace:
 reset:
 	curl -s -X POST http://127.0.0.1:8100/mock/admin/reset
 
-LOGIN ?= anna
+LOGIN ?= anna-client
 INSPECTOR_CATALOG := .mcp-inspector.json
 
 inspect-mcp:

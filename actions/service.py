@@ -14,6 +14,7 @@ from actions.contracts import (
     Outcome,
     PreparedAction,
     TicketResult,
+    extract_phone_digits,
     normalize_email,
     normalize_phone,
     normalize_service,
@@ -62,10 +63,15 @@ def build_prepared_action(
     }
 
 
-def format_price(price_rub: int) -> str:
+def format_price(price: int) -> str:
     """Return a monthly price as text."""
-    # I18N: the currency and the period.
-    return f"{price_rub} ₽/мес"
+    return f"{config.CURRENCY}{price}/month"
+
+
+def format_price_difference(difference: int) -> str:
+    """Return a change of a monthly price as text, with its sign."""
+    sign = "+" if difference >= 0 else "-"
+    return f"{sign}{format_price(abs(difference))}"
 
 
 async def prepare_tariff_change(sub: str, tariff: str) -> PreparedAction:
@@ -77,20 +83,20 @@ async def prepare_tariff_change(sub: str, tariff: str) -> PreparedAction:
     if new_tariff == current_tariff:
         raise ActionError(
             ErrorCode.SAME_TARIFF,
-            f"Тариф «{current_tariff}» уже подключён.",
+            f"The subscriber is already on the {current_tariff} plan.",
             current=current_tariff,
         )
     price_by_tariff = {
-        catalog_tariff["name"]: catalog_tariff["price_rub"]
+        catalog_tariff["name"]: catalog_tariff["price"]
         for catalog_tariff in tariff_catalog
     }
     current_price = price_by_tariff[current_tariff]
     new_price = price_by_tariff[new_tariff]
-    # I18N: card labels. The web chat shows the keys as row labels.
+    # The web chat shows the keys as row labels.
     view = {
-        "Сейчас": f"{current_tariff}, {format_price(current_price)}",
-        "Станет": f"{new_tariff}, {format_price(new_price)}",
-        "Разница": f"{new_price - current_price:+d} ₽/мес",
+        "Now": f"{current_tariff}, {format_price(current_price)}",
+        "New": f"{new_tariff}, {format_price(new_price)}",
+        "Difference": format_price_difference(new_price - current_price),
     }
     return build_prepared_action(
         ActionKind.TARIFF_CHANGE, {"tariff": new_tariff}, view
@@ -113,25 +119,34 @@ async def prepare_toggle_service(
     if is_enabled_now and should_enable:
         raise ActionError(
             ErrorCode.SERVICE_ALREADY_ON,
-            f"Услуга «{service_name}» уже подключена.",
+            f"The {service_name} add-on is already on.",
         )
     if not is_enabled_now and not should_enable:
         raise ActionError(
             ErrorCode.SERVICE_ALREADY_OFF,
-            f"Услуга «{service_name}» уже отключена.",
+            f"The {service_name} add-on is already off.",
         )
-    price = format_price(service_by_name[service_name]["price_rub"])
-    # I18N: card labels and service states.
+    price = format_price(service_by_name[service_name]["price"])
     view = {
-        "Услуга": f"{service_name}, {price}",
-        "Сейчас": "отключена" if should_enable else "подключена",
-        "Станет": "подключена" if should_enable else "отключена",
+        "Add-on": f"{service_name}, {price}",
+        "Now": "off" if should_enable else "on",
+        "New": "on" if should_enable else "off",
     }
     return build_prepared_action(
         ActionKind.SERVICE_TOGGLE,
         {"service": service_name, "enabled": should_enable},
         view,
     )
+
+
+def is_same_contact(field: str, new_value: str, current_value: str) -> bool:
+    """Return whether a new contact is the current one, maybe written otherwise."""
+    # A phone may come with other digit groups than the stored one.
+    if field == "phone":
+        return extract_phone_digits(new_value) == extract_phone_digits(
+            current_value
+        )
+    return new_value == current_value
 
 
 def nullify_blank(value: str | None) -> str | None:
@@ -147,7 +162,7 @@ async def prepare_contacts_update(
     email = nullify_blank(email)
     if phone is None and email is None:
         raise ActionError(
-            ErrorCode.NOTHING_TO_UPDATE, "Нужен новый телефон или почта."
+            ErrorCode.NOTHING_TO_UPDATE, "A new phone or email is needed."
         )
     new_contacts = {
         "phone": normalize_phone(phone) if phone is not None else None,
@@ -158,14 +173,14 @@ async def prepare_contacts_update(
     details = {
         field: new_value
         for field, new_value in new_contacts.items()
-        if new_value is not None and new_value != subscriber[field]
+        if new_value is not None
+        and not is_same_contact(field, new_value, subscriber[field])
     }
     if not details:
         raise ActionError(
-            ErrorCode.SAME_CONTACTS, "Эти контакты уже указаны в профиле."
+            ErrorCode.SAME_CONTACTS, "The profile already has these contacts."
         )
-    # I18N: card labels.
-    field_labels = {"phone": "Телефон", "email": "Почта"}
+    field_labels = {"phone": "Phone", "email": "Email"}
     view = {
         field_labels[field]: f"{subscriber[field]} → {new_value}"
         for field, new_value in details.items()
@@ -181,7 +196,7 @@ def parse_details(details_json: str) -> dict:
         details = None
     if not isinstance(details, dict):
         raise ActionError(
-            ErrorCode.BAD_DETAILS, "details_json должен быть JSON-объектом."
+            ErrorCode.BAD_DETAILS, "details_json must be a JSON object."
         )
     return details
 
@@ -282,7 +297,7 @@ async def execute_action(
             return await execute_contacts_update(sub, details)
     raise ActionError(
         ErrorCode.UNKNOWN_ACTION,
-        f"Неизвестное действие «{action}».",
+        f'Unknown action "{action}".',
         available=[str(kind) for kind in ActionKind],
     )
 

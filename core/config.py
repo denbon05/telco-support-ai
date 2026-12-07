@@ -55,23 +55,25 @@ CARD_TTL_SEC = int(os.environ.get("CARD_TTL_SEC", "120"))
 # The most chat sessions the backend keeps open; a new one closes the least
 # recently used. A demo limit, see app/sessions.py.
 MAX_SESSIONS = int(os.environ.get("MAX_SESSIONS", "32"))
-BUDGET_RUB = float(os.environ.get("BUDGET_RUB", "50"))
+BUDGET_USD = float(os.environ.get("BUDGET_USD", "0.5"))
+
+# The carrier's currency: plans, add-ons, balances and charges are in it.
+CURRENCY = "€"
 
 # ── LLM providers ────────────────────────────────────────────────────────
 # The primary provider: the only one unless a secondary is set.
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "none")
-# I18N: prices in USD (LLM_PRICE_USD_PER_1M).
-LLM_PRICE_RUB_PER_1M = float(os.environ.get("LLM_PRICE_RUB_PER_1M", "60"))
+# Provider prices are in USD.
+LLM_PRICE_USD_PER_1M = float(os.environ.get("LLM_PRICE_USD_PER_1M", "0.6"))
 # An optional secondary provider. With its URL set, model requests go through
 # the pool in app/llm_pool.py, which turns to it when the primary fails.
 LLM_SECONDARY_BASE_URL = os.environ.get("LLM_SECONDARY_BASE_URL", "")
 LLM_SECONDARY_MODEL = os.environ.get("LLM_SECONDARY_MODEL", "")
 LLM_SECONDARY_API_KEY = os.environ.get("LLM_SECONDARY_API_KEY", "none")
-# I18N: prices in USD (LLM_SECONDARY_PRICE_USD_PER_1M).
-LLM_SECONDARY_PRICE_RUB_PER_1M = float(
-    os.environ.get("LLM_SECONDARY_PRICE_RUB_PER_1M", "60")
+LLM_SECONDARY_PRICE_USD_PER_1M = float(
+    os.environ.get("LLM_SECONDARY_PRICE_USD_PER_1M", "0.6")
 )
 # How long a model request may take. Long: a local model on a long prompt can
 # need minutes, and with a secondary set, a shorter limit would switch away
@@ -102,25 +104,27 @@ class User:
     scopes: list[str] = field(default_factory=list)
 
 
-# Демо-пользователи стенда (паролей нет: аутентификация вне рамок проекта).
-# anna — клиент с правом менять тарифы; boris — клиент только на чтение;
-# olga — оператор поддержки.
-# POST-QA: rename the demo users so the login shows the role.
+# The stand's demo users, the login shows the role. No passwords:
+# authentication is out of the project's scope.
 USERS: dict[str, User] = {
-    "anna": User(
-        "anna",
+    "anna-client": User(
+        "anna-client",
         "u_4f2a",
-        "Анна",
+        "Anna",
         "client",
         ["tariffs:read", "tariffs:write", "charges:read"],
     ),
-    "boris": User(
-        "boris", "u_9b1c", "Борис", "client", ["tariffs:read", "charges:read"]
+    "ben-readonly": User(
+        "ben-readonly",
+        "u_9b1c",
+        "Ben",
+        "client",
+        ["tariffs:read", "charges:read"],
     ),
-    "olga": User(
-        "olga",
+    "olivia-operator": User(
+        "olivia-operator",
         "u_op7",
-        "Ольга",
+        "Olivia",
         "operator",
         ["tariffs:read", "charges:read", "support:read"],
     ),
@@ -134,7 +138,7 @@ def setup_model() -> str:
     global MODEL_NAME
     if not LLM_BASE_URL or not LLM_MODEL:
         raise SystemExit(
-            "Нет LLM_BASE_URL/LLM_MODEL: скопируйте .env.example в .env и заполните"
+            "No LLM_BASE_URL/LLM_MODEL: copy .env.example to .env and fill it in"
         )
 
     import httpx2

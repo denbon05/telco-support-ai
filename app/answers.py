@@ -6,41 +6,45 @@ import re
 from collections.abc import Iterable
 from enum import StrEnum
 
-# I18N: the words and phrases of each answer, Russian.
 YES_WORDS = (
-    "да",
-    "ага",
-    "давай",
-    "конечно",
-    "подтверждаю",
-    "подтверди",
-    "верно",
-    "угу",
-    "продолжай",
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "sure",
+    "ok",
+    "okay",
+    "confirm",
+    "confirmed",
+    "correct",
+    "proceed",
 )
-# Phrases may have several words: «не надо».
+# Phrases may have several words: "do not".
 NO_PHRASES = (
-    "нет",
-    "не надо",
-    "отмена",
-    "отменить",
-    "откажись",
-    "не нужно",
-    "стоп",
+    "no",
+    "nope",
+    "nah",
+    "cancel",
+    "stop",
+    "don't",
+    "don’t",
+    "do not",
+    "never mind",
 )
 OPERATOR_PHRASES = (
-    "оператор",
-    "человека",
-    "живой человек",
-    "поддержку",
-    "менеджера",
-    "специалиста",
+    "operator",
+    "human",
+    "real person",
+    "agent",
+    "manager",
+    "specialist",
+    "support",
 )
-# Polite words that may come with a yes: «да, пожалуйста».
-YES_FILLER_WORDS = ("пожалуйста", "спасибо")
-# A request for an operator is short: «позови оператора», «соедини с
-# оператором». A longer message only mentions one.
-OPERATOR_REQUEST_MAX_WORDS = 4
+# Polite words that may come with a yes: "yes, please", "yes, thank you".
+YES_FILLER_WORDS = ("please", "thanks", "thank", "you")
+# A request for an operator is short: "get me an operator", "connect me to a
+# human". A longer message only mentions one.
+OPERATOR_REQUEST_MAX_WORDS = 5
 
 
 class CardAnswer(StrEnum):
@@ -52,42 +56,35 @@ class CardAnswer(StrEnum):
     TOPIC = "topic"  # anything else: a normal turn, and the card stays live
 
 
-def build_phrase_pattern(
-    phrases: Iterable[str], *, whole_word: bool
-) -> re.Pattern:
-    """Return a pattern that finds any phrase starting at a word boundary."""
-    # Longest first, so "не надо" wins over a shorter phrase it contains.
+def build_phrase_pattern(phrases: Iterable[str]) -> re.Pattern:
+    """Return a pattern that finds any of the phrases as whole words."""
+    # Longest first, so "do not" wins over a shorter phrase it contains.
     phrase_alternatives = "|".join(
         re.escape(phrase) for phrase in sorted(phrases, key=len, reverse=True)
     )
-    word_end = r"(?!\w)" if whole_word else ""
-    # (?<!\w) keeps "да" from matching inside "когда" or "тогда".
-    return re.compile(
-        rf"(?<!\w)(?:{phrase_alternatives}){word_end}", re.IGNORECASE
-    )
+    # The lookarounds keep "no" from matching inside "know" or "nothing".
+    return re.compile(rf"(?<!\w)(?:{phrase_alternatives})(?!\w)", re.IGNORECASE)
 
 
-# Whole words only: "нет" must not match "нетто".
-NO_PATTERN = build_phrase_pattern(NO_PHRASES, whole_word=True)
-# A word start is enough, so "оператора" and "оператору" match.
-OPERATOR_PATTERN = build_phrase_pattern(OPERATOR_PHRASES, whole_word=False)
+NO_PATTERN = build_phrase_pattern(NO_PHRASES)
+OPERATOR_PATTERN = build_phrase_pattern(OPERATOR_PHRASES)
 WORD_PATTERN = re.compile(r"\w+")
 
 
 def is_pure_yes(words: list[str]) -> bool:
     """Return whether the words are a yes and nothing else."""
-    # «давай лучше Игровой» has a yes word, but asks for something else.
+    # "sure, but Gaming instead" has a yes word, but asks for something else.
     allowed_words = set(YES_WORDS) | set(YES_FILLER_WORDS)
     return bool(set(words) & set(YES_WORDS)) and set(words) <= allowed_words
 
 
 def classify_card_answer(message: str) -> CardAnswer:
     """Return what the message says about the live card."""
-    # A question is never an answer, even with «конечно» or «оператор» in it:
+    # A question is never an answer, even with "sure" or "operator" in it:
     # the agents take it and the card waits.
     if "?" in message:
         return CardAnswer.TOPIC
-    # "No" goes first, so "да нет, не надо" cancels: a wrong cancel is cheaper
+    # "No" goes first, so "yes, no, stop" cancels: a wrong cancel is cheaper
     # than a wrong execution.
     if NO_PATTERN.search(message):
         return CardAnswer.NO

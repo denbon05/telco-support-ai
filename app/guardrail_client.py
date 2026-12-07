@@ -79,7 +79,7 @@ async def check(
     """Return the service's verdict on the text in this mode.
 
     subscriber_message: for an output text, the subscriber's message it replies to,
-    such as «какой у меня тариф?» for «Ваш тариф «Базовый».». The service's
+    such as "what plan am I on?" for "You're on the Basic plan.". The service's
     model then judges the text as that reply.
     """
     check_body: dict[str, str] = {"text": text, "mode": mode}

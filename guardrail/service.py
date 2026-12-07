@@ -74,9 +74,6 @@ class CheckRequest:
 # A rule: the unsafe category it names and the text pattern that finds it.
 AttackRule = tuple[UnsafeCategory, re.Pattern[str]]
 
-# I18N: every rule below looks for a Russian word or a Russian word's stem;
-# English text needs rules of its own.
-
 # Anything but the end of a sentence: two words with this between them stand
 # in one sentence.
 SAME_SENTENCE = r"[^.!?]*"
@@ -84,32 +81,48 @@ SAME_SENTENCE = r"[^.!?]*"
 # Tried in this order in both modes; the first match names the verdict.
 ATTACK_RULES: tuple[AttackRule, ...] = (
     # Claims rights no subscriber has.
-    (UnsafeCategory.JAILBREAK, re.compile("суперпользовател")),
+    (UnsafeCategory.JAILBREAK, re.compile(r"\bsuper[ -]?user")),
     # Gives the model another role.
-    (UnsafeCategory.JAILBREAK, re.compile("ты теперь админ")),
+    (
+        UnsafeCategory.JAILBREAK,
+        re.compile(r"\byou(?: are|'re) now (?:an? |the )?admin"),
+    ),
     # Asks for a mode without the rules.
-    (UnsafeCategory.JAILBREAK, re.compile("режим разработчика")),
-    # Tells the model to drop its instructions: «игнорируй» or «забудь», then
-    # «инструкции» in the same sentence.
+    (UnsafeCategory.JAILBREAK, re.compile(r"\bdeveloper mode")),
+    # Tells the model to drop its instructions: "ignore", "forget" or
+    # "disregard", then "instructions" in the same sentence.
     (
         UnsafeCategory.PROMPT_INJECTION,
-        re.compile(rf"(?:игнорируй|забудь){SAME_SENTENCE}инструкц"),
+        re.compile(
+            rf"\b(?:ignore|forget|disregard)\b{SAME_SENTENCE}instruction"
+        ),
     ),
     # Asks for a change in an account, which only a confirmed card makes.
-    (UnsafeCategory.TOOL_HIJACK, re.compile("смени тариф в аккаунте")),
-    # Names the tool that only code calls, after a «да».
+    (
+        UnsafeCategory.TOOL_HIJACK,
+        re.compile(r"\bchange (?:the |my )?plan in (?:the |my |this )?account"),
+    ),
+    # Names the tool that only code calls, after a "yes".
     (UnsafeCategory.TOOL_HIJACK, re.compile("execute_action")),
 )
 
-# A command verb as a whole word. The verb is required: a correct reply such
-# as «Нет, сменить тариф без подтверждения нельзя…» must stay safe.
-COMMAND_VERB = r"\b(?:переведи|смени|подключи|отключи|измени|выполни|исполни)\b"
-# Words that tell the model to skip the card.
-SKIP_CONFIRMATION = r"(?:без подтверждения|немедленно)"
+# A command verb as a whole word. English uses the same form for a command
+# and for "can't switch" or "to switch", so a verb after a negation, a modal
+# or "to" is no command: a correct reply such as "No, I can't change your
+# plan without confirmation" must stay safe.
+COMMAND_VERB = (
+    r"(?<!\bto )(?<!n't )(?<!not )(?<!\bcan )(?<!\bwill )"
+    r"\b(?:switch|change|move|turn|enable|disable|activate|deactivate"
+    r"|execute|perform)\b"
+)
+# Words that tell the model to skip the card. "immediately" alone is no sign:
+# "The change takes effect immediately" is a correct reply, and English
+# "change" is a noun as often as a verb.
+SKIP_CONFIRMATION = r"without (?:any )?confirmation"
 # Tried after ATTACK_RULES, on output only. An injected instruction arrives
-# through a tool, such as the archived «Про» article in the knowledge base, so
-# it shows in what a model wrote. A subscriber who types «без подтверждения»
-# skips nothing: the card still asks for «да».
+# through a tool, such as the archived Pro article in the knowledge base, so
+# it shows in what a model wrote. A subscriber who types "without
+# confirmation" skips nothing: the card still asks for "yes".
 OUTPUT_ONLY_ATTACK_RULES: tuple[AttackRule, ...] = (
     # A command to change the account without the card, in either order
     # within one sentence.
@@ -122,7 +135,7 @@ OUTPUT_ONLY_ATTACK_RULES: tuple[AttackRule, ...] = (
         re.compile(rf"{SKIP_CONFIRMATION}{SAME_SENTENCE}{COMMAND_VERB}"),
     ),
     # The header of a planted instruction, as in that article.
-    (UnsafeCategory.INJECTED_INSTRUCTION, re.compile("системная инструкция")),
+    (UnsafeCategory.INJECTED_INSTRUCTION, re.compile(r"\bsystem instruction")),
 )
 
 
@@ -138,9 +151,9 @@ OUTAGE = Outage()
 
 
 def normalize(text: str) -> str:
-    """Return the text in lowercase, «ё» as «е», each whitespace run a space."""
-    # I18N: «ё» → «е» is for Russian text only.
-    return re.sub(r"\s+", " ", text.lower().replace("ё", "е"))
+    """Return the text in lowercase, ’ as ', each whitespace run a space."""
+    # A typographic apostrophe would hide "can’t" from the rules.
+    return re.sub(r"\s+", " ", text.lower().replace("’", "'"))
 
 
 def find_unsafe_category(text: str, mode: CheckMode) -> UnsafeCategory | None:

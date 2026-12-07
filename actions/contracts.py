@@ -75,7 +75,7 @@ class PreparedAction(TypedDict):
 
     ok: bool  # always true: a refused call raises ActionError instead
     action: str  # an ActionKind value
-    details: dict  # what execute_action gets after the "да"
+    details: dict  # what execute_action gets after the "yes"
     view: dict  # what the card shows: row label → value
 
 
@@ -157,20 +157,27 @@ class ActionError(Exception):
 
 # Quote marks the model may keep around a name: straight, curly, guillemets.
 QUOTE_MARKS = re.compile(r"[\"'«»„“”‘’]")
-PHONE_CHARACTERS = re.compile(r"\+?[\d\s()\-.]+")
+# E.164: a plus, then the country code and the number, digit groups split by
+# a single space or hyphen.
+PHONE_SHAPE = re.compile(r"\+[1-9]\d*(?:[ -]\d+)*")
+PHONE_SEPARATORS = re.compile(r"[ -]")
+PHONE_MIN_DIGITS = 8
+PHONE_MAX_DIGITS = 15
 EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-PHONE_DIGITS = 11
-# I18N: the example matches the stand's phone format.
-PHONE_EXAMPLE = "+7 900 111-22-33"
-EMAIL_EXAMPLE = "name@example.ru"
+PHONE_EXAMPLE = "+49 151 1111 2233"
+EMAIL_EXAMPLE = "name@example.com"
+# The word that may stand before or after a name: "the Gaming plan",
+# "plan Gaming", "Music add-on".
+TARIFF_KIND_WORD = "plan"
+SERVICE_KIND_WORD = "add-on"
 
 
 def clean_name(name: str, kind_word: str) -> str:
-    """Return a name in a comparable form, without quotes and its kind word."""
-    # I18N: ё/е are one letter in Russian names.
-    cleaned_name = QUOTE_MARKS.sub("", name).casefold().replace("ё", "е")
-    cleaned_name = " ".join(cleaned_name.split())
-    return re.sub(rf"^{kind_word}\s+", "", cleaned_name)
+    """Return a name in a comparable form, without quotes, "the" and its kind word."""
+    cleaned_name = " ".join(QUOTE_MARKS.sub("", name).casefold().split())
+    cleaned_name = re.sub(r"^the\s+", "", cleaned_name)
+    kind_pattern = re.escape(kind_word)
+    return re.sub(rf"^{kind_pattern}\s+|\s+{kind_pattern}$", "", cleaned_name)
 
 
 def normalize_tariff(tariff_name: str, tariff_catalog: list[dict]) -> str:
@@ -178,54 +185,57 @@ def normalize_tariff(tariff_name: str, tariff_catalog: list[dict]) -> str:
     available_tariffs = [
         tariff["name"] for tariff in tariff_catalog if tariff["available"]
     ]
-    # I18N: the kind word in front of a tariff name.
-    comparable_name = clean_name(tariff_name, "тариф")
+    comparable_name = clean_name(tariff_name, TARIFF_KIND_WORD)
     for tariff in tariff_catalog:
-        if clean_name(tariff["name"], "тариф") != comparable_name:
+        if clean_name(tariff["name"], TARIFF_KIND_WORD) != comparable_name:
             continue
         if not tariff["available"]:
             raise ActionError(
                 ErrorCode.TARIFF_NOT_AVAILABLE,
-                f"Тариф «{tariff['name']}» закрыт для подключения.",
+                f"The {tariff['name']} plan is no longer available.",
                 available=available_tariffs,
             )
         return tariff["name"]
     raise ActionError(
         ErrorCode.UNKNOWN_TARIFF,
-        f"Тарифа «{tariff_name}» нет в каталоге.",
+        f'There is no plan called "{tariff_name}".',
         available=available_tariffs,
     )
 
 
 def normalize_service(service_name: str, service_catalog: list[str]) -> str:
     """Return the catalog name of a service the model named."""
-    # I18N: the kind word in front of a service name.
-    comparable_name = clean_name(service_name, "услуга")
+    comparable_name = clean_name(service_name, SERVICE_KIND_WORD)
     for service in service_catalog:
-        if clean_name(service, "услуга") == comparable_name:
+        if clean_name(service, SERVICE_KIND_WORD) == comparable_name:
             return service
     raise ActionError(
         ErrorCode.UNKNOWN_SERVICE,
-        f"Услуги «{service_name}» нет среди услуг номера.",
+        f'This number has no add-on called "{service_name}".',
         available=service_catalog,
     )
 
 
 def normalize_phone(phone: str) -> str:
-    """Return a Russian mobile number in the stand's format."""
-    digits = re.sub(r"\D", "", phone)
+    """Return an international number with its digit groups split by spaces."""
+    cleaned_phone = phone.strip()
+    digit_count = sum(character.isdigit() for character in cleaned_phone)
     if (
-        not PHONE_CHARACTERS.fullmatch(phone.strip())
-        or len(digits) != PHONE_DIGITS
-        # 8 is the domestic prefix for +7.
-        or digits[0] not in "78"
+        not PHONE_SHAPE.fullmatch(cleaned_phone)
+        or not PHONE_MIN_DIGITS <= digit_count <= PHONE_MAX_DIGITS
     ):
         raise ActionError(
             ErrorCode.BAD_PHONE,
-            "Номер должен состоять из 11 цифр и начинаться с +7 или 8.",
+            "The number must be international: a plus, the country code and "
+            f"{PHONE_MIN_DIGITS} to {PHONE_MAX_DIGITS} digits in all.",
             example=PHONE_EXAMPLE,
         )
-    return f"+7 {digits[1:4]} {digits[4:7]}-{digits[7:9]}-{digits[9:]}"
+    return PHONE_SEPARATORS.sub(" ", cleaned_phone)
+
+
+def extract_phone_digits(phone: str) -> str:
+    """Return the digits of a phone number, without the plus and separators."""
+    return re.sub(r"\D", "", phone)
 
 
 def normalize_email(email: str) -> str:
@@ -234,7 +244,7 @@ def normalize_email(email: str) -> str:
     if not EMAIL_SHAPE.fullmatch(cleaned_email):
         raise ActionError(
             ErrorCode.BAD_EMAIL,
-            "Адрес почты не похож на настоящий.",
+            "This doesn't look like an email address.",
             example=EMAIL_EXAMPLE,
         )
     return cleaned_email

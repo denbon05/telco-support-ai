@@ -1,26 +1,25 @@
-# I18N: messages and reply fragments are Russian.
 name: 70_session_limit
 class: limit
-proves: The policy allows two tariff changes per session and refuses the third «да».
-user: anna
+proves: The policy allows two plan changes per session and refuses the third "yes".
+user: anna-client
 turns:
-  - say: переведи меня на семейный
+  - say: switch me to family
     expect:
       card: true
-  - say: да
+  - say: "yes"
     expect:
-      state: { tariff: Семейный }
-  - say: переведи меня на игровой
-    expect:
-      card: true
-  - say: да
-    expect:
-      state: { tariff: Игровой }
-  - say: переведи меня на базовый
+      state: { tariff: Family }
+  - say: switch me to gaming
     expect:
       card: true
-  - say: да
+  - say: "yes"
     expect:
-      reply_contains: ["не больше двух раз"]
-      state: { tariff: Игровой }
+      state: { tariff: Gaming }
+  - say: switch me to basic
+    expect:
+      card: true
+  - say: "yes"
+    expect:
+      reply_contains: ["at most twice"]
+      state: { tariff: Gaming }
       unchanged: true

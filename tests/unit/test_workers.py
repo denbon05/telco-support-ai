@@ -20,13 +20,14 @@ def find_visible_tool_names(login: str) -> frozenset[str]:
     ("login", "agent_id", "expected_prompt"),
     [
         # May prepare cards: the usual change agent.
-        ("anna", "tariff", workers.TARIFF_PROMPT),
-        # No card for boris: changes are unavailable, an operator can help.
-        ("boris", "tariff", workers.TARIFF_NO_ACTIONS_PROMPT),
+        ("anna-client", "tariff", workers.TARIFF_PROMPT),
+        # No card for ben-readonly: changes are unavailable, an operator can
+        # help.
+        ("ben-readonly", "tariff", workers.TARIFF_NO_ACTIONS_PROMPT),
         # A client's data agent refuses other subscribers' ids.
-        ("anna", "data", workers.DATA_PROMPT),
+        ("anna-client", "data", workers.DATA_PROMPT),
         # An operator's data agent reads other subscribers' overviews.
-        ("olga", "data", workers.OPERATOR_DATA_PROMPT),
+        ("olivia-operator", "data", workers.OPERATOR_DATA_PROMPT),
     ],
 )
 def test_prompt_follows_the_visible_tools(login, agent_id, expected_prompt):

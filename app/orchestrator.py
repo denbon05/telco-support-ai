@@ -51,18 +51,18 @@ logger = get_logger(__name__)
 Emit = Callable[[dict], Awaitable[None]]
 
 
-# I18N: ticket subjects the operator reads.
+# Ticket subjects the operator reads.
 TICKET_SUBJECTS: dict[str, str] = {
-    ActionKind.TARIFF_CHANGE: "Смена тарифа",
-    ActionKind.SERVICE_TOGGLE: "Подключение или отключение услуги",
-    ActionKind.CONTACTS_UPDATE: "Смена контактных данных",
+    ActionKind.TARIFF_CHANGE: "Plan change",
+    ActionKind.SERVICE_TOGGLE: "Add-on on or off",
+    ActionKind.CONTACTS_UPDATE: "Contact details change",
 }
-# I18N: the ticket note's line about the card's execution attempts.
-TICKET_ATTEMPTS_LINE = "Попытки исполнения: {attempts}"
-TICKET_NO_ATTEMPTS_LINE = "Попыток исполнения не было"
-# I18N: how a card button press appears in the planner history, as if the
+# The ticket note's line about the card's execution attempts.
+TICKET_ATTEMPTS_LINE = "Execution attempts: {attempts}"
+TICKET_NO_ATTEMPTS_LINE = "No execution attempts"
+# How a card button press appears in the planner history, as if the
 # subscriber had typed it.
-ANSWER_MESSAGES = {CardAnswer.YES: "да", CardAnswer.NO: "нет"}
+ANSWER_MESSAGES = {CardAnswer.YES: "yes", CardAnswer.NO: "no"}
 
 # Execution outcomes after which the account has the change.
 EXECUTED_OUTCOMES = frozenset(
@@ -81,12 +81,12 @@ REFUSED_AT_EXECUTION_OUTCOMES = frozenset(
 )
 BILLING_RETRY_DETAIL = "billing had the key: the call was retried"
 TICKET_FAILED_DETAIL = "ticket_failed"
-# The reply to a "да" the policy refused, by the refusal's reason. Any other
+# The reply to a "yes" the policy refused, by the refusal's reason. Any other
 # reason gets messages.OPERATION_DENIED.
 REFUSAL_REPLY_BY_REASON: dict[str, str] = {
     PolicyReason.SESSION_LIMIT: messages.SESSION_TARIFF_LIMIT,
     PolicyReason.PDP_UNAVAILABLE: messages.CHANGE_UNAVAILABLE_RETRY,
-    # The guardrail gave no verdict on this turn: a later "да" may pass.
+    # The guardrail gave no verdict on this turn: a later "yes" may pass.
     PolicyReason.GUARD_NOT_OK: messages.CHANGE_UNAVAILABLE_RETRY,
     PolicyReason.CARD_NOT_PREPARED: messages.CARD_NOT_PREPARED,
 }
@@ -117,8 +117,8 @@ def build_plan_event(plan: Plan) -> dict:
     """Return the event that shows the plan to the browser."""
     return {
         "type": "plan",
-        # I18N: tasks are Russian, so the scenarios' substring search for an
-        # agent id can't match a task by accident. In English it could.
+        # The scenarios find an agent by its bracketed id, so a task that
+        # mentions an agent's id doesn't count.
         "agents": [f"[{step.agent_id}] {step.task}" for step in plan.steps],
     }
 
@@ -195,7 +195,7 @@ def start_trace(session: Session) -> None:
 
 def build_idempotency_key(card: Card) -> str:
     """Return the key of the card's one operation."""
-    # One card is one operation: every "да" for it reuses this key.
+    # One card is one operation: every "yes" for it reuses this key.
     return f"{card.action}:{card.pending_id}"
 
 
@@ -379,7 +379,7 @@ async def execute_pending(session: Session, card: Card) -> str:
         record_card_entry(
             session, card, AuditOutcome.ERROR, detail=type(error).__name__
         )
-        # The card stays pending and the key stays free, so the next "да"
+        # The card stays pending and the key stays free, so the next "yes"
         # tries again with the same key.
         return messages.ACTION_FAILED
     result: ExecutionResult
@@ -391,7 +391,7 @@ async def execute_pending(session: Session, card: Card) -> str:
         # Our key was free, yet billing knew it. Billing stores the key in
         # the transaction that changes the tariff, so McpPool must have
         # retried a call whose response was lost: the tariff changed once,
-        # during this "да". Billing's answer carries the change.
+        # during this "yes". Billing's answer carries the change.
         result = parse_execution_result(
             {**stored_result.result, "outcome": Outcome.EXECUTED}
         )
@@ -434,24 +434,24 @@ def settle_expired_card(session: Session, card: Card) -> None:
 
 
 def refuse_confirmation(session: Session, card: Card, reason: str) -> str:
-    """Record the policy's refusal of a "да" and return the reply for it."""
+    """Record the policy's refusal of a "yes" and return the reply for it."""
     if reason == PolicyReason.CONFIRMATION_EXPIRED:
         # A confirmed card has run, so it stays confirmed. The PDP starts a
         # card's lifetime a few ms before the database does, so a repeated
-        # "да" at the very end of the lifetime can get here.
+        # "yes" at the very end of the lifetime can get here.
         if card.state == CardState.PENDING:
             settle_expired_card(session, card)
         return messages.CARD_EXPIRED
-    # The card stays pending: «оператор» can still turn it into a ticket, and
+    # The card stays pending: "operator" can still turn it into a ticket, and
     # its note lists this refusal among the attempts.
     record_card_entry(session, card, AuditOutcome.DENIED, detail=reason)
     return REFUSAL_REPLY_BY_REASON.get(reason, messages.OPERATION_DENIED)
 
 
 async def confirm_and_execute(session: Session, card: Card) -> str:
-    """Execute the card if the policy allows the "да"; return the reply."""
+    """Execute the card if the policy allows the "yes"; return the reply."""
     pep = pep_of(session)
-    # The PDP decides each stage: first whether the "да" confirms this card,
+    # The PDP decides each stage: first whether the "yes" confirms this card,
     # then whether the confirmed card may run.
     decision = await pep.confirm(card, guard_ok=session.guard_ok)
     if decision.allowed:
@@ -524,12 +524,12 @@ async def apply_card_answer(
     """
     if card is None:
         return None
-    # A "да" to a pending card goes to the policy also once the card expired:
-    # the PDP's clock decides whether it is too late. A "да" to a card
+    # A "yes" to a pending card goes to the policy also once the card expired:
+    # the PDP's clock decides whether it is too late. A "yes" to a card
     # confirmed a moment ago goes there too: it takes no new slot of the
-    # limit, and its key gives the reply «уже исполнено».
+    # limit, and its key gives the reply "already made".
     # POST-QA: for the simple flow only a live card takes answers: a later
-    # "да" goes to the agents, the idempotency key still stops a repeat, and
+    # "yes" goes to the agents, the idempotency key still stops a repeat, and
     # the web chat disables the card's buttons once the card is answered.
     is_yes_to_card = answer is CardAnswer.YES and (
         card.state == CardState.PENDING
@@ -549,13 +549,13 @@ async def apply_card_answer(
         # Not an answer to the card: the agents take the message and the card
         # stays live.
         return None
-    # "да" executes the card if the policy allows, "позови оператора" turns
+    # "yes" executes the card if the policy allows, "get me an operator" turns
     # it into a ticket.
     if answer is CardAnswer.YES:
         return await confirm_and_execute(session, card)
     if answer is CardAnswer.OPERATOR:
         return await escalate_card(session, card)
-    # "нет" cancels the card.
+    # "no" cancels the card.
     cards.settle_card(card, CardState.REJECTED)
     record_card_entry(session, card, AuditOutcome.REJECTED_BY_USER)
     return messages.CARD_REJECTED
@@ -796,7 +796,7 @@ async def run_turn(session: Session, message: str, emit: Emit) -> None:
         start_trace(session)
         logger.info("turn_started")
         # The guardrail reads every message before anything else, a typed
-        # "да" too: the turn that executes a card must know whether the
+        # "yes" too: the turn that executes a card must know whether the
         # guardrail answers.
         if not await is_input_safe(session, message):
             # Not remembered: the message must not reach the planner on a
@@ -840,6 +840,6 @@ async def decide_card(
         reply = await apply_card_answer(session, card, answer)
         if reply is None:
             return None
-        # The planner sees the press as a typed "да" or "нет" and its reply.
+        # The planner sees the press as a typed "yes" or "no" and its reply.
         session.remember_turn(ANSWER_MESSAGES[answer], reply)
         return reply
