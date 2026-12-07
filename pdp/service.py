@@ -104,6 +104,10 @@ class Session:
     last_seen: float = field(default_factory=time.monotonic)
 
 
+class SubjectMismatchError(Exception):
+    """An open session was asked to change its subject."""
+
+
 class PolicyService:
     """Per-session authorizer'ы + сервисные проверки, которых нет в политике."""
 
@@ -118,6 +122,17 @@ class PolicyService:
         self._sessions: dict[str, Session] = {}
 
     def open_session(self, session_id: str, subject: dict) -> Session:
+        """Return the session, opening it if it isn't open yet.
+
+        Opening it again with the same subject keeps its cards and policy
+        history. Raises SubjectMismatchError for another subject: a session
+        id is never rebound to someone else.
+        """
+        session = self._sessions.get(session_id)
+        if session is not None:
+            if session.subject != subject:
+                raise SubjectMismatchError(session_id)
+            return session
         session = Session(
             session_id=session_id,
             subject=dict(subject),
@@ -268,7 +283,10 @@ async def open_session(request: Request) -> JSONResponse:
     session_id = body.get("session_id", "")
     if not session_id or not subject.get("sub"):
         return JSONResponse({"error": "invalid_request"}, status_code=400)
-    SERVICE.open_session(session_id, subject)
+    try:
+        SERVICE.open_session(session_id, subject)
+    except SubjectMismatchError:
+        return JSONResponse({"error": "subject_mismatch"}, status_code=409)
     return JSONResponse({"ok": True, "session_id": session_id})
 
 
