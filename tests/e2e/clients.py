@@ -153,6 +153,17 @@ def send_chat_message(session_id: str, message: str) -> list[dict]:
         ]
 
 
+def press_card_button(
+    *, session_id: str, pending_id: str, answer: str
+) -> httpx2.Response:
+    """Answer a card by its id, as the web chat's card buttons do."""
+    with build_http_client() as http:
+        return http.post(
+            f"{config.BACKEND_URL}/api/cards/{pending_id}/decision",
+            json={"session_id": session_id, "answer": answer},
+        )
+
+
 def fetch_rows(sql: LiteralString, params: tuple = ()) -> list[dict]:
     """Return the rows of a query on the stack's database."""
     with (

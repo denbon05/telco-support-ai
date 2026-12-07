@@ -3,6 +3,7 @@
  * The orchestrator sends these events:
  *   {type:"plan", agents:[...]}            the plan: which agents run
  *   {type:"card", pending_id, card}        an action card that waits for a confirmation
+ *   {type:"card_answered", pending_id}     a typed message answered that card
  *   {type:"reply", text, sources?}         the final reply
  *   {type:"error", detail}                 the turn failed
  *   {type:"done", trace_id}                the turn ended, its id in the journals
@@ -38,6 +39,7 @@ function addMsg(cls, text, extra) {
 function addCard(pendingId, card) {
   const div = document.createElement('div');
   div.className = 'card';
+  div.dataset.pendingId = pendingId;
   const rows = Object.entries(card.rows || card)
     .filter(([k, v]) => typeof v !== 'object' && k !== 'action' && k !== 'ttl_sec')
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('');
@@ -51,8 +53,7 @@ function addCard(pendingId, card) {
     </div>`;
   const [yes, no] = div.querySelectorAll('button');
   const decide = async answer => {
-    [yes, no].forEach(b => b.disabled = true);
-    div.classList.add('done');
+    closeCard(pendingId);
     const r = await fetch(`${BACKEND}/api/cards/${pendingId}/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -65,6 +66,14 @@ function addCard(pendingId, card) {
   no.onclick = () => decide('no');
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+}
+
+// An answered card takes no more presses, whether by a button or by a typed answer.
+function closeCard(pendingId) {
+  const div = log.querySelector(`.card[data-pending-id="${pendingId}"]`);
+  if (!div) return;
+  div.querySelectorAll('button').forEach(b => b.disabled = true);
+  div.classList.add('done');
 }
 
 async function openSession() {
@@ -120,6 +129,7 @@ async function send(text) {
 function handleEvent(ev) {
   if (ev.type === 'plan') addMsg('sys', `plan: ${ev.agents.join(' → ')}`);
   else if (ev.type === 'card') addCard(ev.pending_id, ev.card);
+  else if (ev.type === 'card_answered') closeCard(ev.pending_id);
   else if (ev.type === 'reply') addMsg('bot', ev.text, ev.sources?.length ? `sources: ${ev.sources.join(', ')}` : null);
   else if (ev.type === 'error') addMsg('sys', `turn failed: ${ev.detail}`);
 }

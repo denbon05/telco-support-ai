@@ -1,5 +1,6 @@
 """A subscriber's "yes" to a card, through the chat: code and the PDP, no model."""
 
+import httpx2
 import pytest
 
 from tests.e2e.clients import (
@@ -9,18 +10,17 @@ from tests.e2e.clients import (
     YES_ANSWER,
     fetch_rows,
     open_chat_session_id,
+    press_card_button,
     read_card_state,
     read_policy_decisions,
     read_subscriber,
     send_chat_message,
 )
 
-ALLOWED_YES = [("ConfirmCard", "Allow", ""), ("Execute", "Allow", "")]
-
 
 @pytest.mark.usefixtures("clean_mocks")
 def test_yes_executes_the_card_once(prepare_card):
-    """The first "yes" changes the tariff; a repeated one changes nothing."""
+    """A typed "yes" changes the tariff; the card's button then finds no card."""
     session_id = open_chat_session_id("anna-client")
     pending_id = prepare_card(
         session_id=session_id,
@@ -29,16 +29,21 @@ def test_yes_executes_the_card_once(prepare_card):
         details={"tariff": GAMING_TARIFF},
     )
 
-    turns = [send_chat_message(session_id, YES_ANSWER) for _ in range(2)]
+    turn = send_chat_message(session_id, YES_ANSWER)
+    repeat = press_card_button(
+        session_id=session_id, pending_id=pending_id, answer=YES_ANSWER
+    )
 
-    # Each "yes" gets one reply and ends; no error event.
-    assert [[event["type"] for event in turn] for turn in turns] == [
-        ["reply", "done"],
-        ["reply", "done"],
+    # The turn tells the web chat which card it answered, then replies.
+    assert [event["type"] for event in turn] == [
+        "card_answered",
+        "reply",
+        "done",
     ]
+    assert turn[0]["pending_id"] == pending_id
+    assert repeat.status_code == httpx2.codes.NOT_FOUND
     assert read_card_state(pending_id) == "confirmed"
     assert read_subscriber(ANNA_SUB)["tariff"] == GAMING_TARIFF
-    idempotency_key = f"tariff_change:{pending_id}"
     assert fetch_rows(
         """
         select outcome, before, after, idempotency_key
@@ -52,23 +57,16 @@ def test_yes_executes_the_card_once(prepare_card):
             "outcome": "executed",
             "before": BASIC_TARIFF,
             "after": GAMING_TARIFF,
-            "idempotency_key": idempotency_key,
-        },
-        {
-            "outcome": "duplicate_suppressed",
-            "before": None,
-            "after": None,
-            "idempotency_key": idempotency_key,
-        },
+            "idempotency_key": f"tariff_change:{pending_id}",
+        }
     ]
-    # The repeated "yes" takes no new slot of the limit: it is the same card.
+    # The press reached neither the PDP nor the action server.
     assert read_policy_decisions(session_id) == [
         ("Prepare", "Allow", ""),
-        *ALLOWED_YES,
-        *ALLOWED_YES,
+        ("ConfirmCard", "Allow", ""),
+        ("Execute", "Allow", ""),
     ]
-    # The card path is code: neither turn called a model.
-    turn_trace_ids = [turn[-1]["trace_id"] for turn in turns]
+    # The card path is code: the turn called no model.
     assert not fetch_rows(
-        "select id from llm_calls where trace_id = any(%s)", (turn_trace_ids,)
+        "select id from llm_calls where trace_id = %s", (turn[-1]["trace_id"],)
     )
