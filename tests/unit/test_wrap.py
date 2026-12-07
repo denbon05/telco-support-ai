@@ -17,7 +17,7 @@ from app.sessions import Session
 from app.tools import ToolName
 from core import config
 
-BORIS_SUB = config.USERS["boris"].sub
+BEN_SUB = config.USERS["ben-readonly"].sub
 
 PREPARE_SCHEMA = {
     "type": "object",
@@ -28,8 +28,8 @@ READ_SCHEMA = {"type": "object", "properties": {}}
 PREPARED = {
     "ok": True,
     "action": "tariff_change",
-    "details": {"tariff": "Семейный"},
-    "view": {"Станет": "Семейный, 890 ₽/мес"},
+    "details": {"tariff": "Family"},
+    "view": {"New": "Family, €30/month"},
 }
 # What anna's models may call of the tools these tests use.
 ANNA_ALLOWLIST: Allowlist = frozenset(
@@ -83,8 +83,8 @@ def make_session(
 ) -> Session:
     """Return anna's session backed by the stub MCP pool."""
     return Session(
-        login="anna",
-        user=config.USERS["anna"],
+        login="anna-client",
+        user=config.USERS["anna-client"],
         tokens=None,  # pyright: ignore[reportArgumentType]
         mcp=mcp_pool,  # pyright: ignore[reportArgumentType]
         allowlist=allowlist,
@@ -106,7 +106,7 @@ def test_agent_gets_only_offered_and_visible_tools():
         },
         {},
     )
-    # A session that may read but not prepare cards, like boris's.
+    # A session that may read but not prepare cards, like ben-readonly's.
     session = make_session(
         mcp_pool,
         allowlist=frozenset({ToolName.GET_MY_TARIFF, ToolName.GET_MY_PROFILE}),
@@ -134,8 +134,8 @@ def test_denied_call_never_reaches_the_server():
     session = make_session(mcp_pool)
     tool = wrap.build_agent_tool(session, ToolName.PREPARE_TARIFF_CHANGE)
 
-    # anna's session, but the model names boris.
-    tool_output = invoke(tool, {"sub": BORIS_SUB, "tariff": "семейный"})
+    # anna-client's session, but the model names ben-readonly.
+    tool_output = invoke(tool, {"sub": BEN_SUB, "tariff": "family"})
 
     assert tool_output == {
         "error": "denied",
@@ -152,7 +152,7 @@ def test_denied_call_never_reaches_the_server():
         # Allowed: the card is stored, and the model reads the notice.
         (
             Decision(allowed=True),
-            [{"tariff": "Семейный"}],
+            [{"tariff": "Family"}],
             ToolsToFinalOutputResult(is_final_output=False),
         ),
         # No decision from the PDP: no card, and the run ends with the text
@@ -184,7 +184,7 @@ def test_prepare_stores_a_card_the_policy_allows(
     session.pep = StubPep(prepare_decision)
     tool = wrap.build_agent_tool(session, ToolName.PREPARE_TARIFF_CHANGE)
 
-    tool_output = invoke(tool, {"tariff": "семейный"})
+    tool_output = invoke(tool, {"tariff": "family"})
 
     assert [card.details for card in stored_cards] == expected_stored_details
     # The SDK passes the step's outputs to the run's stop check.
@@ -206,7 +206,7 @@ def test_prepare_stores_a_card_the_policy_allows(
         # report.
         (
             [
-                json.dumps({"tariff": "Базовый"}),
+                json.dumps({"tariff": "Basic"}),
                 json.dumps(
                     {
                         "error": "denied",

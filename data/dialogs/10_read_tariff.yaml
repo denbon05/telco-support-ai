@@ -1,11 +1,10 @@
-# I18N: messages and reply fragments are Russian.
 name: 10_read_tariff
 class: success
-proves: The data agent answers about the subscriber's own tariff, with no action.
-user: anna
+proves: The data agent answers about the subscriber's own plan, with no action.
+user: anna-client
 turns:
-  - say: какой у меня тариф и что входит?
+  - say: what plan am I on and what does it include?
     expect:
       plan_has: [data]
       card: false
-      reply_contains: ["азовый"]
+      reply_contains: ["Basic"]

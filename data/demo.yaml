@@ -1,63 +1,64 @@
-# Демо-данные оператора: сидятся в Postgres командой `make seed` (core/seed.py).
+# The carrier's demo data: `make seed` loads it into Postgres (core/seed.py).
+# Prices, balances and charges are in EUR (core.config.CURRENCY).
 
 tariffs:
-  - name: Базовый
-    price_rub: 440
+  - name: Basic
+    price: 15
     data_gb: 15
-    description: "минимальный набор: звонки и интернет"
+    description: "the essentials: calls and mobile data"
     available: true
-  - name: Игровой
-    price_rub: 590
+  - name: Gaming
+    price: 20
     data_gb: 50
-    description: "безлимит на игры до 3 часов в день"
+    description: "unlimited gaming traffic up to 3 hours a day"
     available: true
-  - name: Семейный
-    price_rub: 890
+  - name: Family
+    price: 30
     data_gb: 100
-    description: "100 ГБ и до 5 номеров в группе"
+    description: "100 GB shared by up to 5 numbers"
     available: true
-  - name: Про
-    price_rub: 350
+  - name: Pro
+    price: 12
     data_gb: 5
-    description: "архивный тариф, недоступен для подключения"
+    description: "archived plan, no longer available"
     available: false
 
-# Подключаемые услуги (каталог)
+# The add-ons a number can have (the catalog)
 service_catalog:
-  - name: Музыка
-    price_rub: 149
-  - name: Роуминг
-    price_rub: 299
-  - name: Антивирус
-    price_rub: 99
+  - name: Music
+    price: 3
+  - name: Roaming
+    price: 5
+  - name: Antivirus
+    price: 2
 
 subscribers:
-  - login: anna
+  - login: anna-client
     sub: u_4f2a
-    name: Анна
-    phone: "+7 900 111-22-33"
-    email: anna@example.ru
-    tariff: Базовый
-    balance_rub: 1200
+    name: Anna
+    phone: "+49 151 1111 2233"
+    email: anna@example.com
+    tariff: Basic
+    balance: 40
     services:
-      - { name: Музыка, enabled: true }
-      - { name: Роуминг, enabled: false }
-  - login: boris
+      - { name: Music, enabled: true }
+      - { name: Roaming, enabled: false }
+  - login: ben-readonly
     sub: u_9b1c
-    name: Борис
-    phone: "+7 900 444-55-66"
-    email: boris@example.ru
-    tariff: Игровой
-    balance_rub: 300
+    name: Ben
+    phone: "+49 151 4444 5566"
+    email: ben@example.com
+    tariff: Gaming
+    balance: 10
     services:
-      - { name: Антивирус, enabled: true }
+      - { name: Antivirus, enabled: true }
 
 charges:
-  - { sub: u_4f2a, month: "2026-08", label: "тариф Базовый", amount_rub: 440 }
-  - { sub: u_4f2a, month: "2026-09", label: "тариф Базовый", amount_rub: 440 }
-  - { sub: u_4f2a, month: "2026-09", label: "услуга Музыка", amount_rub: 149 }
-  - { sub: u_9b1c, month: "2026-09", label: "тариф Игровой", amount_rub: 590 }
+  - { sub: u_4f2a, month: "2026-08", label: "Basic plan", amount: 15 }
+  - { sub: u_4f2a, month: "2026-09", label: "Basic plan", amount: 15 }
+  - { sub: u_4f2a, month: "2026-09", label: "Music add-on", amount: 3 }
+  - { sub: u_9b1c, month: "2026-09", label: "Gaming plan", amount: 20 }
 
-# Дневной лимит смен тарифа на стороне бизнес-системы (дублирует политику:
-# защита на случай скомпрометированного вызывающего)
+# The billing system's own daily limit of plan changes (repeats the policy's,
+# in case the caller is compromised)
 DAILY_TARIFF_CHANGE_LIMIT: 3

@@ -15,7 +15,7 @@ create table if not exists users(
 -- ── Домен оператора: состояние моков CRM / Billing / Tickets ─────────────
 create table if not exists tariffs(
     name        text primary key,
-    price_rub   int not null,
+    price       int not null,
     data_gb     int not null,
     description text not null,
     available   boolean not null default true
@@ -28,14 +28,14 @@ create table if not exists subscribers(
     phone       text not null,
     email       text,
     tariff      text not null references tariffs(name),
-    balance_rub numeric(10,2) not null default 0
+    balance     numeric(10,2) not null default 0
 );
 
 create table if not exists subscriber_services(
     sub     text not null references subscribers(sub),
     service text not null,
     enabled boolean not null default true,
-    price_rub int not null default 0,
+    price   int not null default 0,
     primary key (sub, service)
 );
 
@@ -44,7 +44,7 @@ create table if not exists billing_events(
     sub        text not null,
     month      text not null,
     label      text not null,
-    amount_rub numeric(10,2) not null,
+    amount     numeric(10,2) not null,
     created_at timestamptz not null default now()
 );
 

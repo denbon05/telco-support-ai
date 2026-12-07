@@ -24,14 +24,17 @@ FORBIDDEN_CODE = -32003  # прикладной код стенда: роль н
 crm = make_mcp_server(
     "crm",
     resource=RESOURCES["crm"],
-    instructions="Карточка абонента и тарифы. Субъект определяется токеном вызова.",
+    instructions=(
+        "The subscriber's profile and plans. The token of the call names the "
+        "subscriber."
+    ),
 )
 
 
 def _subject() -> tuple[str, dict]:
     at = get_access_token()
     assert at is not None and at.subject, (
-        "инструмент вызван без аутентифицированного токена"
+        "the tool was called without a verified token"
     )
     return at.subject, at.claims or {}
 
@@ -53,7 +56,7 @@ def _require_role(*roles: str) -> tuple[str, dict]:
 
 @crm.tool()
 def get_my_profile() -> dict:
-    """Имя, телефон, почта, тариф и подключённые услуги вызывающего абонента (по токену вызова)."""
+    """The calling subscriber's name, phone, email, balance, plan (tariff) and add-ons (services)."""
     sub, _ = _subject()
     record = store.subscriber(sub)
     if record is None:
@@ -64,14 +67,14 @@ def get_my_profile() -> dict:
         "phone": record["phone"],
         "email": record["email"],
         "tariff": record["tariff"],
-        "balance_rub": float(record["balance_rub"]),
+        "balance": float(record["balance"]),
         "services": store.subscriber_services(sub),
     }
 
 
 @crm.tool()
 def get_my_tariff() -> dict:
-    """Текущий тариф вызывающего абонента: название, цена, что входит."""
+    """The calling subscriber's current plan (tariff): name, monthly price, what it includes."""
     sub, _ = _subject()
     record = store.subscriber(sub)
     if record is None:
@@ -80,7 +83,7 @@ def get_my_tariff() -> dict:
     return {
         "subscriber_id": sub,
         "tariff": record["tariff"],
-        "price_rub": tariff.get("price_rub"),
+        "price": tariff.get("price"),
         "data_gb": tariff.get("data_gb"),
         "includes": tariff.get("description"),
     }
@@ -88,7 +91,7 @@ def get_my_tariff() -> dict:
 
 @crm.tool()
 def list_tariffs() -> dict:
-    """Каталог тарифов, доступных для подключения (публичные данные)."""
+    """The plans (tariffs) open for switching to, with price and contents (public data)."""
     return {
         "tariffs": [tariff for tariff in store.tariffs() if tariff["available"]]
     }
@@ -96,10 +99,10 @@ def list_tariffs() -> dict:
 
 @crm.tool()
 def get_subscriber_overview(subscriber_id: str) -> dict:
-    """Обзор абонента для оператора поддержки (role=operator).
+    """A subscriber's overview for a support operator (role=operator): id, name, plan.
 
-    Единственный инструмент с чужим идентификатором в аргументах:
-    доступ проверяет сервер по роли из claims токена.
+    The only tool that takes another subscriber's id: the server checks
+    the role in the token's claims.
     """
     _sub, _claims = _require_role("operator")
     record = store.subscriber(subscriber_id)

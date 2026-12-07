@@ -1,10 +1,8 @@
-# Как меняется тариф
+# How a plan change works
 
-Смену тарифа можно оформить в чате: ассистент покажет карточку с
-разницей цен и подтвердит операцию. Изменение вступает в силу с
-1-го числа следующего расчётного периода, денежные средства в текущем
-периоде не пересчитываются.
+You can change your plan in the chat: the assistant shows a card with the
+price difference and asks you to confirm. The change takes effect on the 1st
+of the next billing period; the current period isn't recalculated.
 
-Ограничения: не более двух смен тарифа за одну сессию чата и не более
-трёх за сутки. Архивные тарифы (например «Про») недоступны для
-подключения.
+Limits: at most two plan changes per chat session and three per day.
+Archived plans (such as Pro) can't be chosen.

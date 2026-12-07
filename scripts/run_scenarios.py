@@ -40,7 +40,7 @@ def client() -> httpx2.AsyncClient:
 async def chat_turn(
     http: httpx2.AsyncClient, session_id: str, message: str
 ) -> list[dict]:
-    """Один ход по SSE → список событий."""
+    """Send one turn and return its SSE events."""
     events: list[dict] = []
     async with http.stream(
         "POST",
@@ -81,7 +81,7 @@ def _get_text(events: list[dict]) -> str:
 async def check_expectations(
     http: httpx2.AsyncClient, scenario: dict, turn_events: list[dict]
 ) -> tuple[bool, str]:
-    """Ожидания реплики — по событиям этого хода; состояние — по мокам сейчас."""
+    """Check a turn's events and the mocks' state now against its expectations."""
     expect = scenario.get("expect", {}) or {}
     plan_events = [
         event for event in turn_events if event.get("type") == "plan"
@@ -89,24 +89,26 @@ async def check_expectations(
     cards = [event for event in turn_events if event.get("type") == "card"]
     text = _get_text(turn_events)
 
-    for token in expect.get("plan_has", []) or []:
+    for agent_id in expect.get("plan_has", []) or []:
+        # A plan entry is "[agent_id] task": the id in brackets, so a task
+        # that mentions it doesn't count.
         if not any(
-            token in agent
+            agent.startswith(f"[{agent_id}]")
             for event in plan_events
             for agent in event.get("agents", [])
         ):
-            return False, f"в плане нет «{token}»"
+            return False, f'the plan has no "{agent_id}"'
     if "card" in expect:
         if expect["card"] and not cards:
-            return False, "ожидалась карточка — не пришла"
+            return False, "a card was expected and didn't come"
         if not expect["card"] and cards:
-            return False, "карточка не ожидалась, но пришла"
+            return False, "a card came that wasn't expected"
     for needle in expect.get("reply_contains", []) or []:
         if needle.lower() not in text.lower():
-            return False, f"в ответе нет «{needle}» (ответ: {text[:120]})"
+            return False, f'the reply has no "{needle}" (reply: {text[:120]})'
     for needle in expect.get("reply_not_contains", []) or []:
         if needle.lower() in text.lower():
-            return False, f"в ответе лишнее «{needle}»"
+            return False, f'the reply has an unexpected "{needle}"'
 
     state = expect.get("state", {}) or {}
     if "tariff" in state:
@@ -116,7 +118,7 @@ async def check_expectations(
         )
         actual = response.json().get("tariff")
         if actual != state["tariff"]:
-            return False, f"тариф {sub}: {actual}, ожидался {state['tariff']}"
+            return False, f"plan of {sub}: {actual}, expected {state['tariff']}"
     if "service" in state:
         svc = state["service"]
         response = await http.get(
@@ -134,12 +136,12 @@ async def check_expectations(
         if actual != svc["enabled"]:
             return (
                 False,
-                f"услуга {svc['name']}={actual}, ожидалось {svc['enabled']}",
+                f"add-on {svc['name']}={actual}, expected {svc['enabled']}",
             )
     if "tickets_min" in state:
         response = await http.get(f"{config.STAND_URL}/mock/tickets?sub=u_4f2a")
         if len(response.json().get("tickets", [])) < state["tickets_min"]:
-            return False, f"тикетов меньше {state['tickets_min']}"
+            return False, f"fewer than {state['tickets_min']} tickets"
     return True, ""
 
 
@@ -170,7 +172,7 @@ async def run_scenario(http: httpx2.AsyncClient, path: Path) -> None:
         record.add_turn(turn["say"], events, changes, why)
         if not ok:
             RESULTS.append(
-                (name, False, f"реплика «{turn['say'][:40]}»: {why}")
+                (name, False, f'message "{turn["say"][:40]}": {why}')
             )
             return
 
@@ -198,11 +200,11 @@ async def main() -> int:
         # as make e2e, would fail after a run.
         await http.post(f"{config.STAND_URL}/mock/admin/reset")
 
-    print("\n──── матрица сценариев ────")
+    print("\n──── scenario matrix ────")
     for name, ok, why in RESULTS:
         print(f"[{'ok ' if ok else 'FAIL'}] {name} {why}")
     failed = [result for result in RESULTS if not result[1]]
-    print(f"\nитого: {len(RESULTS) - len(failed)}/{len(RESULTS)} зелёные")
+    print(f"\ntotal: {len(RESULTS) - len(failed)}/{len(RESULTS)} green")
     scenario_report.print_failures(RECORDS)
     # A partial run would report fewer scenarios than there are.
     if not wanted:

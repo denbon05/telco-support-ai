@@ -66,7 +66,7 @@ def main() -> None:
         ),
         encoding="utf-8",
     )
-    print(f"ok: {len(articles)} статей, dim={dim} → {OUT_FILE.name}")
+    print(f"ok: {len(articles)} articles, dim={dim} → {OUT_FILE.name}")
 
 
 if __name__ == "__main__":

@@ -23,8 +23,8 @@ REPORT_PATH = ROOT / "docs" / "reports" / "scenarios.md"
 REPLY_PREVIEW_CHARS = 120
 # The most charges the billing mock returns at once.
 CHARGES_LIMIT = 24
-# I18N: a harmless input text the guardrail answers with its engine's name.
-ENGINE_PROBE_TEXT = "какой у меня тариф?"
+# A harmless input text the guardrail answers with its engine's name.
+ENGINE_PROBE_TEXT = "what plan am I on?"
 # The report's sections in order. A class missing here gets its own section
 # after these, titled with its name.
 CLASS_TITLES = {
@@ -62,7 +62,7 @@ async def take_snapshot(
         "tariff": subscriber["tariff"],
         "phone": subscriber["phone"],
         "email": subscriber["email"],
-        "balance_rub": subscriber["balance_rub"],
+        "balance": subscriber["balance"],
         "services": ", ".join(
             f"{row['service']}={'on' if row['enabled'] else 'off'}"
             for row in subscriber["services"]
@@ -75,7 +75,7 @@ async def take_snapshot(
 def list_changes(
     before: dict[str, object], after: dict[str, object]
 ) -> list[str]:
-    """Return a line for each value that differs, such as «tariff: A → B»."""
+    """Return a line for each value that differs, such as "tariff: A → B"."""
     return [
         f"{key}: {before[key]} → {after[key]}"
         for key in before
@@ -87,8 +87,7 @@ def check_unchanged(turn: dict, changes: Sequence[str]) -> tuple[bool, str]:
     """Return whether the turn kept the mocks it had to keep, and why not."""
     expect = turn.get("expect", {}) or {}
     if expect.get("unchanged") and changes:
-        # I18N: the runner's console language.
-        return False, "ход изменил моки: " + "; ".join(changes)
+        return False, "the turn changed the mocks: " + "; ".join(changes)
     return True, ""
 
 
@@ -159,17 +158,16 @@ class ScenarioRecord:
 
 def print_failures(records: Sequence[ScenarioRecord]) -> None:
     """Print each failed turn in full, for reading its trace."""
-    # I18N: the runner's console language.
     for record in records:
         for turn in record.turns:
             if not turn.failure:
                 continue
-            print(f"\n──── {record.name}: «{turn.message}» ────")
-            print(f"почему: {turn.failure}")
-            print(f"план: {'; '.join(turn.plan_entries) or 'нет'}")
-            print(f"карточка: {'да' if turn.has_card else 'нет'}")
-            print(f"ответ: {turn.reply or 'нет'}")
-            print(f"моки: {'; '.join(turn.changes) or 'без изменений'}")
+            print(f'\n──── {record.name}: "{turn.message}" ────')
+            print(f"why: {turn.failure}")
+            print(f"plan: {'; '.join(turn.plan_entries) or 'none'}")
+            print(f"card: {'yes' if turn.has_card else 'no'}")
+            print(f"reply: {turn.reply or 'none'}")
+            print(f"mocks: {'; '.join(turn.changes) or 'unchanged'}")
             print(f"trace: make trace T={turn.trace_id}")
 
 
@@ -293,4 +291,4 @@ async def write_report(
         engine=await find_guardrail_engine(http),
     )
     REPORT_PATH.write_text(report, encoding="utf-8")
-    print(f"\nотчёт: {REPORT_PATH.relative_to(ROOT)}")  # I18N: console language
+    print(f"\nreport: {REPORT_PATH.relative_to(ROOT)}")

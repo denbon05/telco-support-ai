@@ -30,13 +30,13 @@ def subscriber(sub: str) -> dict | None:
 
 def subscriber_services(sub: str) -> list[dict]:
     return db.fetchall(
-        "SELECT service, enabled, price_rub FROM subscriber_services WHERE sub = %s ORDER BY service",
+        "SELECT service, enabled, price FROM subscriber_services WHERE sub = %s ORDER BY service",
         (sub,),
     )
 
 
 def tariffs() -> list[dict]:
-    return db.fetchall("SELECT * FROM tariffs ORDER BY price_rub")
+    return db.fetchall("SELECT * FROM tariffs ORDER BY price")
 
 
 def tariff(name: str) -> dict | None:
@@ -78,7 +78,7 @@ def toggle_service(sub: str, service: str, enabled: bool) -> dict:
 
 def charges(sub: str, limit: int = 6) -> list[dict]:
     return db.fetchall(
-        "SELECT month, label, amount_rub FROM billing_events"
+        "SELECT month, label, amount FROM billing_events"
         " WHERE sub = %s ORDER BY month DESC, id DESC LIMIT %s",
         (sub, limit),
     )
@@ -120,7 +120,7 @@ def apply_tariff_change(
             return {"outcome": "same_tariff", "current": current}
 
         target = cur.execute(
-            "SELECT price_rub, available FROM tariffs WHERE name = %s",
+            "SELECT price, available FROM tariffs WHERE name = %s",
             (new_tariff,),
         ).fetchone()
         if target is None:
@@ -135,7 +135,7 @@ def apply_tariff_change(
             }
 
         price_row = cur.execute(
-            "SELECT price_rub FROM tariffs WHERE name = %s", (current,)
+            "SELECT price FROM tariffs WHERE name = %s", (current,)
         ).fetchone()
         assert price_row is not None  # subscribers.tariff references tariffs
         cur_price = price_row[0]

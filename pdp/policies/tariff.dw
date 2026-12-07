@@ -1,4 +1,4 @@
-// Write-path policies: a card is prepared, confirmed by a "да", then executed.
+// Write-path policies: a card is prepared, confirmed by a "yes", then executed.
 //
 // Cedar semantics: a request is denied unless a permit matches it, and a
 // matching forbid beats every permit. The PDP keeps one history of requests
@@ -24,7 +24,7 @@ when {
     && context.input.guard_ok
 };
 
-// 2. A "да" confirms only a card prepared earlier in the session, with the
+// 2. A "yes" confirms only a card prepared earlier in the session, with the
 // same id, action and details, in a turn whose text check answered: it can't
 // confirm a card nobody was shown.
 // The window never closes in the running PDP (its events carry no time), so
@@ -39,7 +39,7 @@ when {
 //         (formerly within 1h Tel::Action::"Prepare"::request{
 //             ..., input.expires_at: deadline })
 //         && deadline >= context.input.now
-// Rule 3 gets the same check, or a refused late "да" in the history would
+// Rule 3 gets the same check, or a refused late "yes" in the history would
 // open Execute. Then the clock check in PolicyService.confirm goes.
 // `within 1h` stays: Dogwood requires a window after `formerly`. Not before
 // QA: the course checks the windows with replays, and a replayed event
@@ -67,7 +67,7 @@ when temporal {
 };
 
 // 4. At most two tariff changes per session. count_distinct_within counts
-// distinct values of `card`, the pending_id: a repeated "да" or a retry of
+// distinct values of `card`, the pending_id: a repeated "yes" or a retry of
 // one card takes one slot. The current request counts too, so the third
 // card is refused. The first condition keeps services and contacts out of
 // the limit.

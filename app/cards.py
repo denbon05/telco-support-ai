@@ -26,10 +26,10 @@ class CardState(StrEnum):
     """A card's state in the pending_cards table."""
 
     PENDING = "pending"  # waits for an answer
-    CONFIRMED = "confirmed"  # "да", and the account has the change
-    REJECTED = "rejected"  # "нет", or handed to an operator
+    CONFIRMED = "confirmed"  # "yes", and the account has the change
+    REJECTED = "rejected"  # "no", or handed to an operator
     REPLACED = "replaced"  # a newer card of the session took its place
-    EXPIRED = "expired"  # its lifetime ended before a "да" could confirm it
+    EXPIRED = "expired"  # its lifetime ended before a "yes" could confirm it
     BLOCKED = "blocked"  # the output check found unsafe text in its turn
 
 

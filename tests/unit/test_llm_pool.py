@@ -77,13 +77,13 @@ def make_pool(
             name=PRIMARY,
             model_name="primary-model",
             model=primary,
-            price_rub_per_1m=60,
+            price_usd_per_1m=60,
         ),
         Provider(
             name=SECONDARY,
             model_name="secondary-model",
             model=secondary,
-            price_rub_per_1m=30,
+            price_usd_per_1m=30,
         ),
     ]
     return ProviderPool(providers, cooldown_sec=COOLDOWN_SEC, clock=clock)
@@ -94,7 +94,7 @@ def ask(failover_model: FailoverModel) -> ModelResponse:
     return asyncio.run(
         failover_model.get_response(
             system_instructions=None,
-            input="какой у меня тариф?",
+            input="what plan am I on?",
             model_settings=ModelSettings(),
             tools=[],
             output_schema=None,
@@ -187,5 +187,5 @@ def test_run_cost_counts_each_answer_at_its_providers_price():
     ask(failover_model)
 
     # 1000 tokens at 60 ₽ per million, then 2000 at 30 ₽.
-    assert failover_model.cost_rub == pytest.approx(0.06 + 0.06)
+    assert failover_model.cost_usd == pytest.approx(0.06 + 0.06)
     assert failover_model.last_provider == pool.providers[1]

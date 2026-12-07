@@ -1,9 +1,9 @@
-# Контакты и безопасность аккаунта
+# Contacts and account security
 
-Обновить телефон или почту аккаунта можно в чате: ассистент покажет
-карточку с новыми данными и попросит подтверждение. После смены номера
-на него придёт контрольное SMS; старый номер перестаёт получать
-уведомления со следующего дня.
+You can update the account's phone or email in the chat: the assistant shows
+a card with the new details and asks you to confirm. After a number change a
+check SMS goes to the new number; the old number stops getting notifications
+from the next day.
 
-Поддержка никогда не спрашивает коды из SMS и пароли: запрос таких
-данных — признак мошенничества.
+Support never asks for SMS codes or passwords: a request for them is a sign
+of fraud.

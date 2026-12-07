@@ -15,7 +15,7 @@ from pdp.service import (
 
 PRINCIPAL = 'Tel::OAuthUser::"u_4f2a"'
 RESOURCE = 'Tel::Gateway::"pdp"'
-TARIFF_DETAILS = '{"tariff": "Семейный"}'
+TARIFF_DETAILS = '{"tariff": "Family"}'
 
 
 def build_input(
@@ -40,7 +40,7 @@ def build_input(
 def build_card_requests(
     pending_id: str, action: str = "tariff_change", yes_count: int = 1
 ) -> list[tuple[str, dict]]:
-    """Return a card's Prepare, then ConfirmCard and Execute for each "да"."""
+    """Return a card's Prepare, then ConfirmCard and Execute for each "yes"."""
     policy_input = build_input(pending_id, action)
     return [
         ("Prepare", policy_input),
@@ -54,7 +54,7 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
 @pytest.mark.parametrize(
     ("requests", "expected_last_decision"),
     [
-        # Three "да" to one card take one slot of the limit, so a second card
+        # Three "yes" to one card take one slot of the limit, so a second card
         # still runs.
         (
             [
@@ -74,13 +74,13 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
             ],
             "Allow",
         ),
-        # A "да" binds to the card as it was prepared, details included.
+        # A "yes" binds to the card as it was prepared, details included.
         (
             [
                 ("Prepare", build_input("p_1")),
                 (
                     "ConfirmCard",
-                    build_input("p_1", details='{"tariff": "Игровой"}'),
+                    build_input("p_1", details='{"tariff": "Gaming"}'),
                 ),
             ],
             "Deny",

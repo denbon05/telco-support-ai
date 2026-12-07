@@ -9,7 +9,7 @@ import pytest
 from core import config
 from tests.e2e.clients import (
     ANNA_SUB,
-    BORIS_SUB,
+    BEN_SUB,
     build_http_client,
     connect_mcp,
     find_refusal,
@@ -42,7 +42,9 @@ def test_mcp_server_refuses_a_token_not_issued_for_it(
 ):
     """Without a token for its own audience a server answers 401."""
     headers = (
-        {"Authorization": f"Bearer {issue_token('anna', token_resource_key)}"}
+        {
+            "Authorization": f"Bearer {issue_token('anna-client', token_resource_key)}"
+        }
         if token_resource_key
         else {}
     )
@@ -58,12 +60,12 @@ def test_client_cannot_read_another_subscribers_overview():
     """The CRM server checks the token's role, whatever the model asks."""
 
     async def read_overview() -> int:
-        token = issue_token("anna", "crm")
+        token = issue_token("anna-client", "crm")
         async with connect_mcp(resource_key="crm", token=token) as mcp_client:
             error = await find_refusal(
                 mcp_client,
                 "get_subscriber_overview",
-                {"subscriber_id": BORIS_SUB},
+                {"subscriber_id": BEN_SUB},
             )
         return error.code
 
@@ -76,8 +78,8 @@ ANNA_SUBJECT = {
     "role": "client",
     "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
 }
-BORIS_SUBJECT = {
-    "sub": BORIS_SUB,
+BEN_SUBJECT = {
+    "sub": BEN_SUB,
     "role": "client",
     "scopes": ["tariffs:read", "charges:read"],
 }
@@ -114,7 +116,7 @@ def ask_pdp(
         **subject,
     }
     request_body = {"session_id": session_id, "input": policy_input}
-    # A "да" has an endpoint of its own, as the PEP sends it.
+    # A "yes" has an endpoint of its own, as the PEP sends it.
     if stage_name == "ConfirmCard":
         response = http.post(f"{config.PDP_URL}/confirm", json=request_body)
     else:
@@ -133,9 +135,9 @@ def ask_pdp(
     [
         # A prepared, confirmed card runs.
         (ANNA_SUBJECT, build_card_stages("p_1"), ""),
-        # A "да" to a card nobody prepared.
+        # A "yes" to a card nobody prepared.
         (ANNA_SUBJECT, [("ConfirmCard", "p_1", True)], "card_not_prepared"),
-        # Execution without a "да".
+        # Execution without a "yes".
         (
             ANNA_SUBJECT,
             [("Prepare", "p_1", True), ("Execute", "p_1", True)],
@@ -154,7 +156,7 @@ def ask_pdp(
         # A turn whose text check didn't answer.
         (ANNA_SUBJECT, [("Prepare", "p_1", False)], "guard_not_ok"),
         # A client without the write scope.
-        (BORIS_SUBJECT, [("Prepare", "p_1", True)], "no_write_scope"),
+        (BEN_SUBJECT, [("Prepare", "p_1", True)], "no_write_scope"),
         # An operator: no role that writes.
         (OLGA_SUBJECT, [("Prepare", "p_1", True)], "role_has_no_write"),
     ],

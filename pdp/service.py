@@ -117,7 +117,7 @@ class PolicyService:
         report = native.validate_policy(self._policy, self._schema)
         if not report.get("passed"):
             raise SystemExit(
-                f"политики не прошли валидацию: {report['errors']}"
+                f"the policies failed validation: {report['errors']}"
             )
         self._sessions: dict[str, Session] = {}
 
@@ -144,7 +144,7 @@ class PolicyService:
     def _session(self, session_id: str) -> Session:
         session = self._sessions.get(session_id)
         if session is None:
-            raise KeyError(f"нет сессии {session_id} — PEP не открывал сессию")
+            raise KeyError(f"no session {session_id}: the PEP never opened it")
         session.last_seen = time.monotonic()
         return session
 

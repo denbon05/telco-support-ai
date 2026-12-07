@@ -34,10 +34,9 @@ SERVICE_UNAVAILABLE_REASONS = frozenset(
     {PolicyReason.PDP_UNAVAILABLE, PolicyReason.GUARD_NOT_OK}
 )
 
-# I18N: the answers the subscriber must give.
 CARD_NEXT_STEP = (
     "The confirmation card is shown to the subscriber. Report that the card "
-    "is ready and that the subscriber must answer да or нет. Nothing has "
+    "is ready and that the subscriber must answer yes or no. Nothing has "
     "changed yet."
 )
 
@@ -147,7 +146,7 @@ async def call_mcp_tool(
         # Nothing was sent: telemetry keeps the text the model wrote.
         return {"raw": input_json}, {
             "error": "bad_arguments",
-            "detail": "аргументы — не JSON-объект; повтори вызов по схеме",
+            "detail": "the arguments are not a JSON object; call again by the schema",
         }
     # The call check: the call must be one the session may make, and must not name
     # a subscriber. A denied call never reaches the server.
@@ -187,7 +186,7 @@ async def call_mcp_tool(
                 detail=error_output["error"],
             )
         return args, error_output
-    except Exception as error:  # noqa: BLE001 — сбой сервера или его ответа становится данными для модели
+    except Exception as error:  # noqa: BLE001 -- a failed server or answer becomes data for the model
         return args, {"error": "tool_failed", "detail": str(error)[:160]}
     # A prepared action becomes a confirmation card, if the policy allows it.
     if tool_name in PREPARE_TOOL_NAMES and result.get("ok"):

@@ -11,7 +11,7 @@ ANNA_CLAIMS = {
     "role": "client",
     "scope": "tariffs:read tariffs:write charges:read",
 }
-BORIS_CLAIMS = {
+BEN_CLAIMS = {
     "sub": "u_9b1c",
     "role": "client",
     "scope": "tariffs:read charges:read",
@@ -46,7 +46,7 @@ OLGA_CLAIMS = {
         ),
         # A client without tariffs:write: no cards.
         (
-            BORIS_CLAIMS,
+            BEN_CLAIMS,
             [
                 "get_my_profile",
                 "get_my_tariff",
@@ -87,14 +87,14 @@ def test_claims_decide_the_visible_tools(claims, expected_tool_names):
         (
             ANNA_CLAIMS,
             ToolName.PREPARE_TARIFF_CHANGE,
-            {"tariff": "семейный"},
+            {"tariff": "family"},
             Decision(allowed=True),
         ),
-        # Outside the allowlist: boris may not prepare a card.
+        # Outside the allowlist: ben-readonly may not prepare a card.
         (
-            BORIS_CLAIMS,
+            BEN_CLAIMS,
             ToolName.PREPARE_TARIFF_CHANGE,
-            {"tariff": "семейный"},
+            {"tariff": "family"},
             Decision(
                 allowed=False,
                 reason="operation_not_allowed:prepare_tariff_change",
@@ -105,14 +105,14 @@ def test_claims_decide_the_visible_tools(claims, expected_tool_names):
         (
             ANNA_CLAIMS,
             ToolName.PREPARE_TARIFF_CHANGE,
-            {"sub": "u_9b1c", "tariff": "семейный"},
+            {"sub": "u_9b1c", "tariff": "family"},
             Decision(allowed=False, reason="object_from_arguments:sub"),
         ),
         # A new phone is a contact value, not an identity.
         (
             ANNA_CLAIMS,
             ToolName.PREPARE_CONTACTS_UPDATE,
-            {"phone": "+7 900 111-22-33", "email": None},
+            {"phone": "+49 151 1111 2233", "email": None},
             Decision(allowed=True),
         ),
         # An operator names the subscriber to look at; the CRM server checks

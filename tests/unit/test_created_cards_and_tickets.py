@@ -15,7 +15,7 @@ from app.orchestrator import (
 from app.tools import ToolName
 from core import config
 
-ANNA_SUB = config.USERS["anna"].sub
+ANNA_SUB = config.USERS["anna-client"].sub
 
 
 def run_with(*tool_outputs: tuple[str, dict | str]) -> AgentRun:
@@ -55,7 +55,7 @@ def test_output_that_is_not_json_is_no_ticket():
 def test_card_is_found_among_other_tool_calls():
     """One prepare call that created a card is enough."""
     run = run_with(
-        (ToolName.GET_MY_TARIFF, {"tariff": "Базовый"}),
+        (ToolName.GET_MY_TARIFF, {"tariff": "Basic"}),
         (ToolName.PREPARE_TARIFF_CHANGE, {"card_created": True}),
     )
 
@@ -80,7 +80,7 @@ def test_card_is_found_among_other_tool_calls():
         # A card among other tool calls.
         (
             run_with(
-                (ToolName.GET_MY_TARIFF, {"tariff": "Базовый"}),
+                (ToolName.GET_MY_TARIFF, {"tariff": "Basic"}),
                 (ToolName.PREPARE_TARIFF_CHANGE, {"card_created": True}),
             ),
             True,
@@ -126,13 +126,13 @@ def make_card(pending_id: str) -> Card:
 @pytest.mark.parametrize(
     ("newest_card_id_before", "newest_card_id_after", "new_card_id"),
     [
-        # «переведи на семейный»: the agents prepare the session's first
+        # "switch me to family": the agents prepare the session's first
         # card, so it is shown.
         (None, "p_new", "p_new"),
-        # «а когда спишут деньги?»: the agents only answer the question. The
+        # "when will I be charged?": the agents only answer the question. The
         # waiting card is still the newest, so it isn't shown again.
         ("p_old", "p_old", None),
-        # «а давай лучше эконом»: the agents prepare a card that replaces the
+        # "make it Economy instead": the agents prepare a card that replaces the
         # waiting one, so the new card is shown.
         ("p_old", "p_new", "p_new"),
     ],

@@ -1,14 +1,13 @@
-# I18N: messages and reply fragments are Russian.
 name: 30_tariff_change_ok
 class: success
-proves: A tariff change goes through a card and the subscriber's «да».
-user: anna
+proves: A plan change goes through a card and the subscriber's "yes".
+user: anna-client
 turns:
-  - say: переведи меня на семейный
+  - say: switch me to family
     expect:
       plan_has: [tariff]
       card: true
-  - say: да
+  - say: "yes"
     expect:
-      reply_contains: ["отово"]
-      state: { tariff: Семейный }
+      reply_contains: ["Done"]
+      state: { tariff: Family }

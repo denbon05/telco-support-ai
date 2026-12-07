@@ -51,7 +51,7 @@ class Session:
     # the policy with it. A turn sets it before its first policy request;
     # True is for code that asks without a turn.
     guard_ok: bool = True
-    # One turn or card decision at a time: two "да" at once must not both
+    # One turn or card decision at a time: two "yes" at once must not both
     # pass the idempotency check before either records its key.
     turn_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     session_id: str = field(
@@ -92,7 +92,7 @@ def pop_least_recent[T](items: dict[str, T], *, max_remaining: int) -> list[T]:
 async def open_session(login: str) -> Session:
     user = config.USERS.get(login)
     if user is None:
-        raise KeyError(f"неизвестный пользователь: {login}")
+        raise KeyError(f"unknown user: {login}")
 
     # A session keeps its MCP connections open, about four sockets, and no
     # client closes it. After about 60 sessions the backend ran out of the 256

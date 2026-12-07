@@ -130,13 +130,13 @@ async def run_agent(
     if failover_model and failover_model.last_provider:
         provider = failover_model.last_provider.name
         model = failover_model.last_provider.model_name
-        cost_rub = failover_model.cost_rub
+        cost_usd = failover_model.cost_usd
     else:
         # A single provider: the one setup_model() connected.
         provider, model = llm_pool.PRIMARY, str(agent.model)
-        cost_rub = llm_pool.count_cost_rub(
+        cost_usd = llm_pool.count_cost_usd(
             tokens=usage.input_tokens + usage.output_tokens,
-            price_rub_per_1m=config.LLM_PRICE_RUB_PER_1M,
+            price_usd_per_1m=config.LLM_PRICE_USD_PER_1M,
         )
     # The trace id comes from the log context, so callers don't pass it.
     telemetry.record_llm_call(
@@ -146,7 +146,7 @@ async def run_agent(
         provider=provider,
         input_tokens=usage.input_tokens,
         output_tokens=usage.output_tokens,
-        cost_rub=cost_rub,
+        cost_usd=cost_usd,
         latency_ms=round(elapsed_seconds * 1000),
     )
     if not str(result.final_output).strip():

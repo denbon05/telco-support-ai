@@ -26,8 +26,8 @@ ANNA_CLAIMS = {
 CARD = Card(
     pending_id="p_1a2b3c4d",
     action="contacts_update",
-    details={"phone": "+7 900 111-22-33", "email": "anna.new@example.ru"},
-    view={"Телефон": "+7 900 111-22-33", "Почта": "anna.new@example.ru"},
+    details={"phone": "+49 151 1111 2233", "email": "anna.new@example.com"},
+    view={"Phone": "+49 151 1111 2233", "Email": "anna.new@example.com"},
     session_id=SESSION_ID,
     sub="u_4f2a",
 )
@@ -37,7 +37,7 @@ SESSION_OPENED = (200, {"ok": True, "session_id": SESSION_ID})
 ALLOW = (200, {"decision": "Allow", "reason": ""})
 SESSION_LIMIT = (200, {"decision": "Deny", "reason": "session_limit"})
 SERVER_ERROR = (500, {"error": "internal"})
-SESSION_FORGOTTEN = (404, {"error": f"нет сессии {SESSION_ID}"})
+SESSION_FORGOTTEN = (404, {"error": f"no session {SESSION_ID}"})
 
 ALLOWED = Decision(allowed=True)
 UNAVAILABLE = Decision(allowed=False, reason="pdp_unavailable")
@@ -95,7 +95,7 @@ def test_pep_sends_the_card_and_the_subject(monkeypatch):
 
     async def pass_the_card() -> None:
         await card_pep.prepare(CARD)
-        # A "да" in a turn whose text check got no answer.
+        # A "yes" in a turn whose text check got no answer.
         await card_pep.confirm(CARD, guard_ok=False)
         await card_pep.execute(CARD)
 
@@ -113,7 +113,7 @@ def test_pep_sends_the_card_and_the_subject(monkeypatch):
         "pending_id": "p_1a2b3c4d",
         # Sorted keys: a card read back from the database gives the same.
         "details": (
-            '{"email": "anna.new@example.ru", "phone": "+7 900 111-22-33"}'
+            '{"email": "anna.new@example.com", "phone": "+49 151 1111 2233"}'
         ),
         "guard_ok": True,
         **subject,
@@ -126,7 +126,7 @@ def test_pep_sends_the_card_and_the_subject(monkeypatch):
     assert stub_pdp.requests == [
         ("/session", {"session_id": SESSION_ID, "subject": subject}),
         ("/authorize", {**stage_request, "action": "Prepare"}),
-        # A "да" has its own endpoint, which needs no action.
+        # A "yes" has its own endpoint, which needs no action.
         (
             "/confirm",
             {**stage_request, "input": {**policy_input, "guard_ok": False}},

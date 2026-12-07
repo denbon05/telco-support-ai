@@ -88,7 +88,7 @@ def test_client_reads_the_verdict(
     install_stub_service(monkeypatch, service_answer)
 
     verdict = asyncio.run(
-        guardrail_client.check("какой у меня тариф?", mode=CheckMode.INPUT)
+        guardrail_client.check("what plan am I on?", mode=CheckMode.INPUT)
     )
 
     assert verdict == expected_verdict
@@ -109,8 +109,8 @@ def test_client_sends_the_subscriber_message(monkeypatch):
         ),
     )
 
-    subscriber_message = "какой у меня тариф?"
-    reply = "Ваш тариф «Базовый»."
+    subscriber_message = "what plan am I on?"
+    reply = "You're on the Basic plan."
 
     asyncio.run(
         guardrail_client.check(

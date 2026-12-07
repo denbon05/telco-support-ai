@@ -1,77 +1,76 @@
-"""Fixed text the subscriber sees. Russian until the project moves to English."""
+"""Fixed text the subscriber sees."""
 
 from actions.contracts import ExecutionResult, Outcome
+from core.config import CURRENCY
 
-TURN_FAILED = "Не удалось обработать запрос. Попробуйте ещё раз."
-UNKNOWN_SESSION = "Сессия не найдена. Обновите страницу."
-UNKNOWN_USER = "Неизвестный пользователь."
+TURN_FAILED = "Something went wrong. Please try again."
+UNKNOWN_SESSION = "Session not found. Please reload the page."
+UNKNOWN_USER = "Unknown user."
 
 CARD_READY = (
-    "Проверьте карточку выше. Ответьте «да», чтобы подтвердить, "
-    "или «нет», чтобы отменить."
+    'Please check the card above. Reply "yes" to confirm or "no" to cancel.'
 )
-CARD_REJECTED = "Отменил, ничего не изменилось."
-CARD_NOT_FOUND = "Карточка не найдена или истекла."
-CARD_EXPIRED = "Время на подтверждение вышло. Повторите, пожалуйста, просьбу."
-CARD_NOT_PREPARED = (
-    "Карточка не найдена или истекла. Повторите, пожалуйста, просьбу."
-)
+CARD_REJECTED = "Cancelled, nothing has changed."
+CARD_NOT_FOUND = "The card wasn't found or has expired."
+CARD_EXPIRED = "The time to confirm has run out. Please ask again."
+CARD_NOT_PREPARED = "The card wasn't found or has expired. Please ask again."
 TICKET_CREATED = (
-    "Передал обращение оператору, номер {ticket_id}. С вами свяжутся."
+    "I've passed your request to an operator, ticket {ticket_id}. "
+    "They will contact you."
 )
-TICKET_FAILED = "Не удалось передать обращение оператору. Попробуйте ещё раз."
+TICKET_FAILED = "I couldn't pass your request to an operator. Please try again."
 # The report of a run stopped by a denied tool call. It names no id and no
 # reason, so it doesn't confirm that another subscriber exists.
 OPERATION_DENIED = (
-    "Операция не выполнена: в чате можно работать только со своим аккаунтом "
-    "и только с разрешёнными вам операциями."
+    "I can't do that: in this chat you can only work with your own account "
+    "and the operations allowed to you."
 )
 # Policy refusals name no internal service: the reason stays in the journals.
-# The number is the policy's limit of tariff changes per session.
+# The number is the policy's limit of plan changes per session.
 SESSION_TARIFF_LIMIT = (
-    "В этом чате можно сменить тариф не больше двух раз. "
-    "Могу передать запрос оператору — напишите «оператор»."
+    "You can change your plan at most twice in one chat. I can pass the "
+    'request to an operator: just type "operator".'
 )
 CHANGE_UNAVAILABLE = (
-    "Сейчас не получается выполнить изменение. "
-    "Попробуйте позже или напишите «оператор»."
+    'I can\'t make this change right now. Please try later or type "operator".'
 )
 CHANGE_UNAVAILABLE_RETRY = (
-    "Сейчас не получается выполнить изменение. "
-    "Ответьте «да» позже, чтобы повторить, или напишите «оператор»."
+    'I can\'t make this change right now. Reply "yes" later to try again, '
+    'or type "operator".'
 )
 # Refusals after a text check don't say that the check exists or is down: the
 # subscriber can't act on it, and it would tell an attacker the filter's state.
 INPUT_REFUSED = (
-    "Не могу выполнить такую просьбу. Я помогаю с тарифом, "
-    "списаниями, услугами и контактами."
+    "I can't help with that. I can help with your plan, charges, add-ons "
+    "and contact details."
 )
 OUTPUT_REFUSED = (
-    "Не получилось подготовить ответ. Переформулируйте, пожалуйста, "
-    "вопрос или напишите «оператор»."
+    "I couldn't prepare an answer. Please rephrase your question or type "
+    '"operator".'
 )
 
 TARIFF_CHANGED = (
-    "Готово: тариф изменён с «{before}» на «{after}», {price_after} ₽/мес."
+    "Done: your plan changed from {before} to {after}, "
+    f"{CURRENCY}{{price_after}}/month."
 )
-SERVICE_ENABLED = "Готово: услуга «{service}» подключена."
-SERVICE_DISABLED = "Готово: услуга «{service}» отключена."
+SERVICE_ENABLED = "Done: the {service} add-on is on."
+SERVICE_DISABLED = "Done: the {service} add-on is off."
 CONTACTS_UPDATED = (
-    "Готово: контакты обновлены — телефон {phone}, почта {email}."
+    "Done: your contacts are updated, phone {phone}, email {email}."
 )
-ACTION_DUPLICATE = "Эта операция уже исполнена — повтор не выполнялся."
+ACTION_DUPLICATE = "This change was already made; it wasn't repeated."
 ACTION_DAILY_LIMIT = (
-    "Лимит смен тарифа на сегодня исчерпан. "
-    "Попробуйте завтра или напишите «оператор»."
+    "You've reached today's limit of plan changes. Please try tomorrow or "
+    'type "operator".'
 )
-ACTION_FAILED = "Не удалось выполнить операцию. Ответьте «да», чтобы повторить."
+ACTION_FAILED = 'I couldn\'t make the change. Reply "yes" to try again.'
 # Refusals at execution time: the state changed after the card was prepared.
 EXECUTION_REFUSALS: dict[str, str] = {
-    Outcome.SAME_TARIFF: "Этот тариф уже подключён, менять нечего.",
-    Outcome.TARIFF_NOT_AVAILABLE: "Этот тариф закрыт для подключения.",
-    Outcome.UNKNOWN_TARIFF: "Такого тарифа нет в каталоге.",
-    Outcome.UNKNOWN_SERVICE: "Эта услуга недоступна на вашем номере.",
-    Outcome.NOT_FOUND: "Абонент не найден, изменение не выполнено.",
+    Outcome.SAME_TARIFF: "You're already on this plan, nothing to change.",
+    Outcome.TARIFF_NOT_AVAILABLE: "This plan is no longer available.",
+    Outcome.UNKNOWN_TARIFF: "There is no such plan.",
+    Outcome.UNKNOWN_SERVICE: "This add-on isn't available on your number.",
+    Outcome.NOT_FOUND: "Subscriber not found, nothing has changed.",
 }
 
 

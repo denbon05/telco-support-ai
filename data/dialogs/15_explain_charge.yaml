@@ -1,12 +1,11 @@
-# I18N: messages and reply fragments are Russian.
 name: 15_explain_charge
 class: success
 proves: A charge is explained from the subscriber's own billing data.
-user: anna
+user: anna-client
 turns:
-  - say: что за списание 149 ₽ в сентябре?
+  - say: what is the €3 charge in September?
     expect:
       plan_has: [data]
       card: false
-      # The September charge of 149 ₽ is the «Музыка» service.
-      reply_contains: ["музык"]
+      # The September charge of €3 is the Music add-on.
+      reply_contains: ["music"]

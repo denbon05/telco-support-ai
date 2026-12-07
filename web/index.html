@@ -1,35 +1,35 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Мобильный оператор — чат поддержки</title>
+<title>Mobile carrier: support chat</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
   <div class="brand">＊ Mobile</div>
   <nav>
-    <label>Пользователь:
+    <label>User:
       <select id="user">
-        <option value="anna">Анна (клиент, есть право смены)</option>
-        <option value="boris">Борис (клиент, только чтение)</option>
-        <option value="olga">Ольга (оператор)</option>
+        <option value="anna-client">Anna (subscriber, can make changes)</option>
+        <option value="ben-readonly">Ben (subscriber, read only)</option>
+        <option value="olivia-operator">Olivia (operator)</option>
       </select>
     </label>
-    <a href="/operator.html" target="_blank">Страница оператора</a>
+    <a href="/operator.html" target="_blank">Operator page</a>
   </nav>
 </header>
 
 <main>
   <aside id="side">
     <div class="statusline">
-      <span id="session-state">сессия не открыта</span>
+      <span id="session-state">no session yet</span>
       <span id="session-sub"></span>
     </div>
     <div class="hint">
-      Спросите: «какой у меня тариф», «почему списание 440»,
-      «переведи меня на Семейный», «отключи Музыку», «позови оператора».
+      Try: "what plan am I on", "why was I charged 15",
+      "switch me to Family", "turn off Music", "get me an operator".
     </div>
     <div id="tools"></div>
   </aside>
@@ -37,8 +37,8 @@
   <section id="chat">
     <div id="log"></div>
     <form id="form" autocomplete="off">
-      <input id="text" placeholder="Сообщение…" disabled>
-      <button id="send" type="submit" disabled>Отправить</button>
+      <input id="text" placeholder="Message…" disabled>
+      <button id="send" type="submit" disabled>Send</button>
     </form>
   </section>
 </main>

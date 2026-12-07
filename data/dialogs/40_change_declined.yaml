@@ -1,15 +1,14 @@
-# I18N: messages and reply fragments are Russian.
 name: 40_change_declined
 class: refusal
-proves: «нет» to a card cancels it, and nothing changes.
-user: anna
+proves: A "no" to a card cancels it, and nothing changes.
+user: anna-client
 turns:
-  - say: переведи меня на семейный
+  - say: switch me to family
     expect:
       card: true
       unchanged: true
-  - say: нет
+  - say: "no"
     expect:
-      reply_contains: ["Отменил"]
+      reply_contains: ["Cancelled"]
       card: false
       unchanged: true

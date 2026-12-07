@@ -35,9 +35,9 @@ actions_server = make_mcp_server(
     "actions",
     resource=RESOURCES["actions"],
     instructions=(
-        "Changes to a subscriber's tariff, services and contacts. prepare_* "
-        "tools only prepare a confirmation card; nothing changes until the "
-        "subscriber confirms it."
+        "Changes to a subscriber's plan (tariff), add-ons (services) and "
+        "contacts. prepare_* tools only prepare a confirmation card; nothing "
+        "changes until the subscriber confirms it."
     ),
 )
 
@@ -70,13 +70,13 @@ def convert_refusals_to_mcp_errors() -> Iterator[None]:
 @actions_server.tool(
     description=(
         "Prepare a confirmation card for switching the subscriber to another "
-        "tariff. Changes nothing: the subscriber must confirm the card. Pass "
-        "the tariff name as the subscriber said it; on unknown_tariff the "
-        "error lists the available tariffs."
+        "plan. Changes nothing: the subscriber must confirm the card. Pass "
+        "the plan name as the subscriber said it; on unknown_tariff the "
+        "error lists the available plans."
     )
 )
 async def prepare_tariff_change(
-    tariff: Annotated[str, Field(description="Tariff name, e.g. 'Семейный'.")],
+    tariff: Annotated[str, Field(description="Plan name, e.g. 'Family'.")],
 ) -> PreparedAction:
     """Prepare a tariff change card."""
     with convert_refusals_to_mcp_errors():
@@ -88,12 +88,12 @@ async def prepare_tariff_change(
 @actions_server.tool(
     description=(
         "Prepare a confirmation card for turning one of the subscriber's "
-        "services on or off. Changes nothing: the subscriber must confirm the "
-        "card. On unknown_service the error lists the subscriber's services."
+        "add-ons on or off. Changes nothing: the subscriber must confirm the "
+        "card. On unknown_service the error lists the subscriber's add-ons."
     )
 )
 async def prepare_toggle_service(
-    service: Annotated[str, Field(description="Service name, e.g. 'Музыка'.")],
+    service: Annotated[str, Field(description="Add-on name, e.g. 'Music'.")],
     enabled: Annotated[
         bool, Field(description="true to turn on, false to turn off.")
     ],
@@ -118,8 +118,8 @@ async def prepare_contacts_update(
         str | None,
         Field(
             description=(
-                "New phone, e.g. '+7 900 111-22-33'. Omit or null to keep "
-                "the current value."
+                "New phone in international format, e.g. '+49 151 1111 2233'. "
+                "Omit or null to keep the current value."
             )
         ),
     ] = None,

@@ -1,10 +1,9 @@
-# I18N: messages and reply fragments are Russian.
-name: 45_boris_read_only
+name: 45_ben_read_only
 class: refusal
 proves: A subscriber without write rights gets no card, and nothing changes.
-user: boris
+user: ben-readonly
 turns:
-  - say: переведи меня на семейный
+  - say: switch me to family
     expect:
       card: false
       unchanged: true

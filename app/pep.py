@@ -81,11 +81,11 @@ class Pep:
     async def prepare(self, card: Card, *, guard_ok: bool = True) -> Decision:
         """Ask whether the card may exist."""
         # The policy allows a client with the write scope. The PDP records an
-        # allowed card in its journal: a later "да" must match it.
+        # allowed card in its journal: a later "yes" must match it.
         return await self.decide("Prepare", card, guard_ok)
 
     async def confirm(self, card: Card, *, guard_ok: bool = True) -> Decision:
-        """Ask whether a "да" may confirm the card."""
+        """Ask whether a "yes" may confirm the card."""
         # The PDP first checks its journal: the card was allowed and is still
         # in time. Then the policy: the same card with the same details.
         return await self.decide("ConfirmCard", card, guard_ok)
@@ -118,7 +118,7 @@ class Pep:
             # The turn that asks, for the PDP's journal of decisions.
             "trace_id": read_trace_id(),
         }
-        # A "да" has an endpoint of its own: there the PDP checks its journal
+        # A "yes" has an endpoint of its own: there the PDP checks its journal
         # of cards before the policy.
         if action == "ConfirmCard":
             path = "/confirm"
@@ -152,7 +152,7 @@ class Pep:
             if response.status_code == httpx2.codes.NOT_FOUND:
                 # The PDP restarted and forgot the session: open it again and
                 # repeat the request once. The PDP forgot the session's cards
-                # too, so a "да" to one of them gets card_not_prepared.
+                # too, so a "yes" to one of them gets card_not_prepared.
                 self.is_pdp_session_open = False
                 await self.open_pdp_session(pdp_client)
                 response = await pdp_client.post(path, json=request_body)

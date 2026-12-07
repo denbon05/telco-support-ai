@@ -66,7 +66,7 @@ def issue_token(
 async def token_endpoint(request: Request) -> JSONResponse:
     """POST /token — доверенный backend просит токен для пользователя.
 
-    Тело: {"resource": "...", "user": "anna", "ttl_sec": 3600}.
+    Body: {"resource": "...", "user": "anna-client", "ttl_sec": 3600}.
     Пользователи и их роли — в таблице users (стенд, без паролей).
     """
     body = await request.json()

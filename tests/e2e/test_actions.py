@@ -25,7 +25,7 @@ def test_action_tools_take_no_subscriber_argument():
     """Every action tool acts for the token's subject, never for an argument."""
 
     async def list_argument_names() -> set[str]:
-        token = issue_token("anna", "actions")
+        token = issue_token("anna-client", "actions")
         async with connect_mcp(
             resource_key="actions", token=token
         ) as mcp_client:
@@ -44,7 +44,7 @@ def test_prepare_returns_a_card_and_changes_nothing():
     """A prepared change is a card to confirm; the account stays as it was."""
 
     async def prepare() -> dict:
-        token = issue_token("anna", "actions")
+        token = issue_token("anna-client", "actions")
         async with connect_mcp(
             resource_key="actions", token=token
         ) as mcp_client:
@@ -65,8 +65,8 @@ def test_prepare_refuses_the_current_tariff():
     """The refusal reads the token subject's data and names its code."""
 
     async def prepare() -> object:
-        # boris is on the gaming tariff in the demo data.
-        token = issue_token("boris", "actions")
+        # ben-readonly is on the Gaming plan in the demo data.
+        token = issue_token("ben-readonly", "actions")
         async with connect_mcp(
             resource_key="actions", token=token
         ) as mcp_client:
@@ -95,7 +95,7 @@ def test_execution_with_a_used_key_changes_nothing():
     }
 
     async def execute_twice() -> list[str]:
-        token = issue_token("anna", "actions")
+        token = issue_token("anna-client", "actions")
         async with connect_mcp(
             resource_key="actions", token=token
         ) as mcp_client:

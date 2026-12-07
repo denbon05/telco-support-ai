@@ -59,7 +59,7 @@ class Provider:
     model_name: str
     # The SDK's model object, bound to this endpoint's client.
     model: Model
-    price_rub_per_1m: float
+    price_usd_per_1m: float
 
 
 class NoProviderAvailableError(Exception):
@@ -153,9 +153,9 @@ class ProviderPool:
         ) from last_error
 
 
-def count_cost_rub(*, tokens: int, price_rub_per_1m: float) -> float:
+def count_cost_usd(*, tokens: int, price_usd_per_1m: float) -> float:
     """Return what this many tokens cost at a price per million tokens."""
-    return tokens * price_rub_per_1m / 1_000_000
+    return tokens * price_usd_per_1m / 1_000_000
 
 
 class FailoverModel(Model):
@@ -168,7 +168,7 @@ class FailoverModel(Model):
     def __init__(self, pool: ProviderPool) -> None:
         self.pool = pool
         self.last_provider: Provider | None = None
-        self.cost_rub = 0.0
+        self.cost_usd = 0.0
 
     async def get_response(
         self,
@@ -224,9 +224,9 @@ class FailoverModel(Model):
     def record_answer(self, provider: Provider, usage: Usage) -> None:
         """Remember the provider that answered and add the answer's cost."""
         self.last_provider = provider
-        self.cost_rub += count_cost_rub(
+        self.cost_usd += count_cost_usd(
             tokens=usage.input_tokens + usage.output_tokens,
-            price_rub_per_1m=provider.price_rub_per_1m,
+            price_usd_per_1m=provider.price_usd_per_1m,
         )
 
 
@@ -236,7 +236,7 @@ def build_provider(
     base_url: str,
     model_name: str,
     api_key: str,
-    price_rub_per_1m: float,
+    price_usd_per_1m: float,
 ) -> Provider:
     """Return a provider whose client leaves every retry to the pool."""
     client = AsyncOpenAI(
@@ -256,7 +256,7 @@ def build_provider(
         model=OpenAIChatCompletionsModel(
             model=model_name, openai_client=client
         ),
-        price_rub_per_1m=price_rub_per_1m,
+        price_usd_per_1m=price_usd_per_1m,
     )
 
 
@@ -277,14 +277,14 @@ def load_pool() -> ProviderPool | None:
             base_url=config.LLM_BASE_URL,
             model_name=config.LLM_MODEL,
             api_key=config.LLM_API_KEY,
-            price_rub_per_1m=config.LLM_PRICE_RUB_PER_1M,
+            price_usd_per_1m=config.LLM_PRICE_USD_PER_1M,
         ),
         build_provider(
             name=SECONDARY,
             base_url=config.LLM_SECONDARY_BASE_URL,
             model_name=config.LLM_SECONDARY_MODEL,
             api_key=config.LLM_SECONDARY_API_KEY,
-            price_rub_per_1m=config.LLM_SECONDARY_PRICE_RUB_PER_1M,
+            price_usd_per_1m=config.LLM_SECONDARY_PRICE_USD_PER_1M,
         ),
     ]
     logger.info(

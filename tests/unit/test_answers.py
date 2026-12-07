@@ -8,22 +8,25 @@ from app.answers import CardAnswer, classify_card_answer
 @pytest.mark.parametrize(
     ("message", "answer"),
     [
-        ("да", CardAnswer.YES),
-        ("Да, пожалуйста!", CardAnswer.YES),
-        ("не надо", CardAnswer.NO),
+        ("yes", CardAnswer.YES),
+        ("Yes, please!", CardAnswer.YES),
+        ("don't", CardAnswer.NO),
+        ("do not", CardAnswer.NO),
         # A cancel wins over a yes.
-        ("да нет, не надо", CardAnswer.NO),
-        ("позови оператора", CardAnswer.OPERATOR),
-        # «да» counts only as a whole word, not at the start or the end of one.
-        ("покажи мои данные", CardAnswer.TOPIC),
-        ("когда спишут деньги", CardAnswer.TOPIC),
+        ("yes, no, cancel", CardAnswer.NO),
+        ("get me an operator", CardAnswer.OPERATOR),
+        # "yes" and "no" count only as whole words, not at the start or the
+        # end of one.
+        ("yesterday's charges", CardAnswer.TOPIC),
+        ("I know the price", CardAnswer.TOPIC),
+        ("nothing else", CardAnswer.TOPIC),
         # A yes word next to another request is no yes.
-        ("давай лучше Игровой", CardAnswer.TOPIC),
+        ("sure, but Gaming instead", CardAnswer.TOPIC),
         # A question is never an answer, whatever words it has.
-        ("конечно, а сколько стоит Семейный?", CardAnswer.TOPIC),
-        ("а оператор может вернуть деньги?", CardAnswer.TOPIC),
+        ("sure, and how much is Family?", CardAnswer.TOPIC),
+        ("can an operator refund the money?", CardAnswer.TOPIC),
         # A long message only mentions an operator.
-        ("у меня вчера оператор долго не отвечал", CardAnswer.TOPIC),
+        ("yesterday the operator took ages to answer", CardAnswer.TOPIC),
     ],
 )
 def test_classifies_answers(message, answer):

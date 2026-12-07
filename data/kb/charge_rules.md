@@ -1,10 +1,9 @@
-# Почему списалось: правила биллинга
+# Why was I charged: billing rules
 
-Абонентская плата списывается 1-го числа расчётного периода за весь
-период вперёд. Услуги подключаются с дневной тарификацией: стоимость
-делится на дни месяца и списывается ежедневно до конца периода.
+The monthly fee is charged on the 1st of the billing period, for the whole
+period in advance. Add-ons are billed daily: their price is split over the
+days of the month and charged each day until the period ends.
 
-Смена тарифа не создаёт отдельного списания в текущем периоде: новый
-тариф начнёт списываться с 1-го числа следующего месяца. Списание,
-которое выглядит «двойным», — это обычно плата за услугу, подключённую
-в середине периода (kb_services_rules).
+A plan change makes no charge in the current period: the new plan is charged
+from the 1st of the next month. A charge that looks "double" is usually an
+add-on turned on in the middle of the period (addon_rules).

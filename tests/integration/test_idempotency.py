@@ -9,7 +9,7 @@ import pytest
 from app import idempotency
 from core import config, db
 
-ANNA_SUB = config.USERS["anna"].sub
+ANNA_SUB = config.USERS["anna-client"].sub
 
 
 class CountingOperation:
@@ -53,17 +53,17 @@ def fetch_stored_row(idempotency_key: str) -> dict | None:
 
 def test_first_call_runs_the_operation_and_stores_its_result(idempotency_key):
     """A successful result is returned and kept under the key."""
-    operation = CountingOperation({"outcome": "executed", "after": "Семейный"})
+    operation = CountingOperation({"outcome": "executed", "after": "Family"})
 
     stored_result = execute(idempotency_key, operation)
 
     assert operation.run_count == 1
     assert stored_result.is_duplicate is False
-    assert stored_result.result == {"outcome": "executed", "after": "Семейный"}
+    assert stored_result.result == {"outcome": "executed", "after": "Family"}
     assert fetch_stored_row(idempotency_key) == {
         "sub": ANNA_SUB,
         "action": "tariff_change",
-        "result": {"outcome": "executed", "after": "Семейный"},
+        "result": {"outcome": "executed", "after": "Family"},
     }
 
 

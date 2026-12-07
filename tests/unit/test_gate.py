@@ -106,11 +106,11 @@ def test_duplicates_do_not_use_up_the_step_limit():
 def test_question_wins_over_steps():
     """A model that asks and plans at once needs an answer before it acts."""
     plan, dropped_steps = restrict_plan(
-        make_plan(("kb", "guess"), question=" Что случилось? ")
+        make_plan(("kb", "guess"), question=" What happened? ")
     )
 
     assert plan.steps == []
-    assert plan.question == "Что случилось?"
+    assert plan.question == "What happened?"
     assert dropped_steps == [
         DroppedStep("kb", DropReason.CLARIFICATION_REQUESTED),
     ]
