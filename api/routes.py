@@ -22,7 +22,7 @@ from api.sessions import Session
 from api.turn import card_answers, messages, run
 from api.turn.answers import CardAnswer
 from core import config
-from core.logging import get_logger
+from core.logging import get_logger, read_trace_id
 
 logger = get_logger(__name__)
 
@@ -96,8 +96,9 @@ async def drive_turn(
         )
     finally:
         # The turn's id in the journals, for a support request or `make trace`.
-        # It is random and opens nothing by itself.
-        await queue.put({"type": "done", "trace_id": session.trace_id})
+        # It is random and opens nothing by itself. run_turn bound it to this
+        # task's log context, so it is there even when the turn failed.
+        await queue.put({"type": "done", "trace_id": read_trace_id()})
 
 
 async def stream_turn(session: Session, message: str) -> AsyncGenerator[str]:

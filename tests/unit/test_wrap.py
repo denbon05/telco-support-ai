@@ -16,6 +16,7 @@ from api.repositories.cards import Card
 from api.sessions import Session
 from api.turn import messages
 from api.turn.permissions import Allowlist, Decision
+from api.turn.state import Turn
 from core import config
 
 BEN_SUB = config.USERS["ben-readonly"].sub
@@ -79,16 +80,22 @@ class StubPep(Pep):
         return self.decision
 
 
-def make_session(
+def make_turn(
     mcp_pool: StubMcpPool, allowlist: Allowlist = ANNA_ALLOWLIST
-) -> Session:
-    """Return anna's session backed by the stub MCP pool."""
-    return Session(
-        login="anna-client",
-        user=config.USERS["anna-client"],
-        tokens=None,  # pyright: ignore[reportArgumentType]
-        mcp=mcp_pool,  # pyright: ignore[reportArgumentType]
-        allowlist=allowlist,
+) -> Turn:
+    """Return a turn of anna's session backed by the stub MCP pool.
+
+    Its PEP allows every stage; a test may put another stub in `pep`.
+    """
+    return Turn(
+        Session(
+            login="anna-client",
+            user=config.USERS["anna-client"],
+            tokens=None,  # pyright: ignore[reportArgumentType]
+            mcp=mcp_pool,  # pyright: ignore[reportArgumentType]
+            allowlist=allowlist,
+            pep=StubPep(Decision(allowed=True)),
+        )
     )
 
 
@@ -108,13 +115,13 @@ def test_agent_gets_only_offered_and_visible_tools():
         {},
     )
     # A session that may read but not prepare cards, like ben-readonly's.
-    session = make_session(
+    turn = make_turn(
         mcp_pool,
         allowlist=frozenset({ToolName.GET_MY_TARIFF, ToolName.GET_MY_PROFILE}),
     )
 
     agent_tools = wrap.build_agent_tools(
-        session,
+        turn,
         [
             ToolName.PREPARE_TARIFF_CHANGE,
             ToolName.GET_MY_TARIFF,
@@ -132,8 +139,8 @@ def test_denied_call_never_reaches_the_server():
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARED},
     )
-    session = make_session(mcp_pool)
-    tool = wrap.build_agent_tool(session, ToolName.PREPARE_TARIFF_CHANGE)
+    turn = make_turn(mcp_pool)
+    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_TARIFF_CHANGE)
 
     # anna-client's session, but the model names ben-readonly.
     tool_output = invoke(tool, {"sub": BEN_SUB, "tariff": "family"})
@@ -144,7 +151,7 @@ def test_denied_call_never_reaches_the_server():
         "retryable": False,
     }
     assert mcp_pool.call_arguments == []
-    assert session.used_tools == []
+    assert turn.used_tools == []
 
 
 @pytest.mark.parametrize(
@@ -181,9 +188,9 @@ def test_prepare_stores_a_card_the_policy_allows(
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
         {ToolName.PREPARE_TARIFF_CHANGE: PREPARED},
     )
-    session = make_session(mcp_pool)
-    session.pep = StubPep(prepare_decision)
-    tool = wrap.build_agent_tool(session, ToolName.PREPARE_TARIFF_CHANGE)
+    turn = make_turn(mcp_pool)
+    turn.session.pep = StubPep(prepare_decision)
+    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_TARIFF_CHANGE)
 
     tool_output = invoke(tool, {"tariff": "family"})
 

@@ -77,7 +77,7 @@ class Pep:
     # guard_ok is whether the guardrail answered on the turn that asks; the
     # policy refuses every stage without it. True by default for code outside
     # a turn, such as the e2e tests' card setup. The app always passes the
-    # session's flag.
+    # turn's flag.
     async def prepare(self, card: Card, *, guard_ok: bool = True) -> Decision:
         """Ask whether the card may exist."""
         # The policy allows a client with the write scope. The PDP records an

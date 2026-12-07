@@ -7,7 +7,7 @@ from api.turn import journal
 from core.logging import make_trace_id
 from pdp.service import _audit as record_policy_decision
 from tests.integration.card_setup import store_tariff_card
-from tests.integration.stub_mcp import StubMcpPool, make_session
+from tests.integration.stub_mcp import StubMcpPool, make_turn
 
 SUBSCRIBER_ID = "u_1111"
 OTHER_SUBSCRIBER_ID = "u_2222"
@@ -15,10 +15,10 @@ OTHER_SUBSCRIBER_ID = "u_2222"
 
 def test_trace_lists_a_turns_records_in_time_order():
     """Every journal's rows of the turn; a card entry names its card's turn."""
-    # A card created in an earlier turn, the one of card_session: its row
+    # A card created in an earlier turn, the one of card_turn: its row
     # keeps that turn's trace id. Only the trace id matters here.
-    card_session = make_session(StubMcpPool({}))
-    card = store_tariff_card(card_session)
+    card_turn = make_turn(StubMcpPool({}))
+    card = store_tariff_card(card_turn)
     # The turn under test.
     trace_id = make_trace_id()
 
@@ -73,7 +73,7 @@ def test_trace_lists_a_turns_records_in_time_order():
         ("llm_calls", None),
         ("tool_calls", None),
         ("policy_events", None),
-        ("audit_log", card_session.trace_id),
+        ("audit_log", card_turn.trace_id),
         ("audit_log", None),
         ("audit_log", None),
     ]
@@ -87,11 +87,11 @@ def test_trace_lists_a_turns_records_in_time_order():
 
 def test_card_history_holds_every_answer_turn_whole():
     """A double "yes": the first answer's trace shows the second one's rows."""
-    card_session = make_session(StubMcpPool({}))
-    card = store_tariff_card(card_session)
+    card_turn = make_turn(StubMcpPool({}))
+    card = store_tariff_card(card_turn)
     key = journal.build_idempotency_key(card)
     telemetry.record_tool_call(
-        card_session.trace_id, "prepare_tariff_change", {}, "card_created", 80
+        card_turn.trace_id, "prepare_tariff_change", {}, "card_created", 80
     )
     # Each answer turn: the PDP's decision, then the audit entry.
     first_answer, second_answer = make_trace_id(), make_trace_id()
@@ -100,7 +100,7 @@ def test_card_history_holds_every_answer_turn_whole():
         (second_answer, "duplicate_suppressed"),
     ]:
         record_policy_decision(
-            card_session.session_id,
+            card_turn.session.session_id,
             SUBSCRIBER_ID,
             "Execute",
             "Allow",
@@ -118,7 +118,7 @@ def test_card_history_holds_every_answer_turn_whole():
     items = audit.add_card_histories(audit.trace(first_answer))
 
     assert [(item["trace_id"], item["source"]) for item in items] == [
-        (card_session.trace_id, "tool_calls"),
+        (card_turn.trace_id, "tool_calls"),
         (first_answer, "policy_events"),
         (first_answer, "audit_log"),
         (second_answer, "policy_events"),
