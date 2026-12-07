@@ -25,37 +25,30 @@ when {
 };
 
 // 2. A "yes" confirms only a card prepared earlier in the session, with the
-// same id, action and details, in a turn whose text check answered: it can't
-// confirm a card nobody was shown.
-// The window never closes in the running PDP (its events carry no time), so
-// the PDP checks the card's lifetime itself.
-//
-// POST-QA: let the policy check the card's lifetime. The PDP stamps its clock
-// into every request (input.now, seconds) and a Prepare's deadline
-// (input.expires_at = now + CARD_TTL_SEC); the schema gains both as Long.
-// This rule binds the deadline the Prepare recorded and compares it, checked
-// on dogwood-py 0.0.12:
-//     exists (deadline: Long).
-//         (formerly within 1h Tel::Action::"Prepare"::request{
-//             ..., input.expires_at: deadline })
-//         && deadline >= context.input.now
-// Rule 3 gets the same check, or a refused late "yes" in the history would
-// open Execute. Then the clock check in PolicyService.confirm goes.
-// `within 1h` stays: Dogwood requires a window after `formerly`. Not before
-// QA: the course checks the windows with replays, and a replayed event
-// without these fields would get Deny.
+// same id, action and details, before the card's deadline, in a turn whose
+// text check answered: it can't confirm a card nobody was shown, or one shown
+// too long ago. The PDP stamps its clock into every request (input.now) and
+// the deadline into a Prepare (input.expires_at); the rule binds the deadline
+// the Prepare recorded. The live events carry no time of their own, so
+// `within 1h` never closes there: Dogwood only requires a window after
+// `formerly`.
 permit (principal, action == Tel::Action::"ConfirmCard", resource)
 when { context.input.guard_ok }
 when temporal {
-    formerly within 1h Tel::Action::"Prepare"::request{
-        input.pending_id: context.input.pending_id,
-        input.action: context.input.action,
-        input.details: context.input.details
-    }
+    exists (deadline: Long).
+        (formerly within 1h Tel::Action::"Prepare"::request{
+            input.pending_id: context.input.pending_id,
+            input.action: context.input.action,
+            input.details: context.input.details,
+            input.expires_at: deadline
+        })
+        && deadline >= context.input.now
 };
 
-// 3. Only a confirmed card runs: the same card had a ConfirmCard before, and
-// this turn's text check answered too.
+// 3. Only a confirmed card runs: the same card had a ConfirmCard before, its
+// deadline hasn't passed, and this turn's text check answered too. The
+// deadline check is here as well: the history keeps a refused late "yes", and
+// it must not open Execute.
 permit (principal, action == Tel::Action::"Execute", resource)
 when { context.input.guard_ok }
 when temporal {
@@ -64,6 +57,14 @@ when temporal {
         input.action: context.input.action,
         input.details: context.input.details
     }
+    && exists (deadline: Long).
+        (formerly within 1h Tel::Action::"Prepare"::request{
+            input.pending_id: context.input.pending_id,
+            input.action: context.input.action,
+            input.details: context.input.details,
+            input.expires_at: deadline
+        })
+        && deadline >= context.input.now
 };
 
 // 4. At most two tariff changes per session. count_distinct_within counts

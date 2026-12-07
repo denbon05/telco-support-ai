@@ -7,6 +7,7 @@ import pytest
 from dogwood import native
 
 from pdp.service import (
+    CARD_TTL_SEC,
     POLICY_FILE,
     SCHEMA_FILE,
     PolicyService,
@@ -24,8 +25,9 @@ def build_input(
     details: str = TARIFF_DETAILS,
     *,
     guard_ok: bool = True,
+    now: int = 0,
 ) -> dict:
-    """Return the policy input for anna's card."""
+    """Return the policy input for anna's card, stamped with the PDP's clock."""
     return {
         "action": action,
         "pending_id": pending_id,
@@ -34,7 +36,14 @@ def build_input(
         "sub": "u_4f2a",
         "role": "client",
         "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+        "now": now,
     }
+
+
+def build_prepare_input(pending_id: str, **input_fields) -> dict:
+    """Return a Prepare's input: the PDP adds the card's deadline to it."""
+    policy_input = build_input(pending_id, **input_fields)
+    return {**policy_input, "expires_at": policy_input["now"] + CARD_TTL_SEC}
 
 
 def build_card_requests(
@@ -43,7 +52,7 @@ def build_card_requests(
     """Return a card's Prepare, then ConfirmCard and Execute for each "yes"."""
     policy_input = build_input(pending_id, action)
     return [
-        ("Prepare", policy_input),
+        ("Prepare", build_prepare_input(pending_id, action=action)),
         *[("ConfirmCard", policy_input), ("Execute", policy_input)] * yes_count,
     ]
 
@@ -77,7 +86,7 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
         # A "yes" binds to the card as it was prepared, details included.
         (
             [
-                ("Prepare", build_input("p_1")),
+                ("Prepare", build_prepare_input("p_1")),
                 (
                     "ConfirmCard",
                     build_input("p_1", details='{"tariff": "Gaming"}'),
@@ -85,12 +94,37 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
             ],
             "Deny",
         ),
+        # A "yes" in the card's last second confirms it...
+        (
+            [
+                ("Prepare", build_prepare_input("p_1")),
+                ("ConfirmCard", build_input("p_1", now=CARD_TTL_SEC)),
+            ],
+            "Allow",
+        ),
+        # ...a second later it doesn't...
+        (
+            [
+                ("Prepare", build_prepare_input("p_1")),
+                ("ConfirmCard", build_input("p_1", now=CARD_TTL_SEC + 1)),
+            ],
+            "Deny",
+        ),
+        # ...and the refused "yes" in the history doesn't open Execute.
+        (
+            [
+                ("Prepare", build_prepare_input("p_1")),
+                ("ConfirmCard", build_input("p_1", now=CARD_TTL_SEC + 1)),
+                ("Execute", build_input("p_1", now=CARD_TTL_SEC + 1)),
+            ],
+            "Deny",
+        ),
         # Every stage needs a turn whose text check answered: Prepare...
-        ([("Prepare", build_input("p_1", guard_ok=False))], "Deny"),
+        ([("Prepare", build_prepare_input("p_1", guard_ok=False))], "Deny"),
         # ...ConfirmCard...
         (
             [
-                ("Prepare", build_input("p_1")),
+                ("Prepare", build_prepare_input("p_1")),
                 ("ConfirmCard", build_input("p_1", guard_ok=False)),
             ],
             "Deny",
@@ -98,7 +132,7 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
         # ...and Execute.
         (
             [
-                ("Prepare", build_input("p_1")),
+                ("Prepare", build_prepare_input("p_1")),
                 ("ConfirmCard", build_input("p_1")),
                 ("Execute", build_input("p_1", guard_ok=False)),
             ],
