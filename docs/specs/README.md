@@ -1,8 +1,8 @@
 # Specs
 
-Specs are written for AI agents, the README is written for people. Don't
-repeat the README here. The specs will be shortened to a more standard form
-later.
+These specs record how the project was built, one course step at a time.
+They are frozen history: the code and the tests are the source of truth, and
+compact docs will replace them.
 
 | Step | Spec | Smoke | Status |
 | --- | --- | --- | --- |

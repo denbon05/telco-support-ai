@@ -99,9 +99,11 @@ Open http://127.0.0.1:8100 and pick a demo user:
 
 ## Testing
 
-- `make test` runs the unit tests; they need no services.
-- `make test-integration` runs the tests that use the database. It needs Docker: a throwaway Postgres starts for the run.
-  With colima, export `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` first.
+- `make test` runs the unit and the integration tests; CI runs it on every
+  pull request and push to `main`. The integration tests need Docker: a
+  throwaway Postgres starts for the run. With colima, export
+  `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` first.
+  `make test-unit` and `make test-integration` run one folder.
 - `make smoke` runs checks that need no model, grouped by component:
   `make smoke G=0` checks the stand.
 - `make scenarios` runs end-to-end dialogs from `data/dialogs/` on a live model
