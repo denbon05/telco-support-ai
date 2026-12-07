@@ -65,8 +65,8 @@ async def create_card(
     if not decision.allowed:
         # Nothing is stored, so the session's previous pending card stays
         # live.
-        return deny_tool_call(turn, tool_name, args, decision.reason)
-    cards.store_card(card, trace_id=turn.trace_id)
+        return await deny_tool_call(turn, tool_name, args, decision.reason)
+    await cards.store_card(card, trace_id=turn.trace_id)
     logger.info("card_created", action=card.action, pending_id=card.pending_id)
     return {"card_created": True, "card": card.view, "next": CARD_NEXT_STEP}
 
@@ -102,7 +102,7 @@ def remove_free_text_arguments(args: dict) -> dict:
     }
 
 
-def record_tool_entry(
+async def record_tool_entry(
     turn: Turn,
     tool_name: str,
     args: dict,
@@ -111,7 +111,7 @@ def record_tool_entry(
     detail: str,
 ) -> None:
     """Add a model's tool call to the audit journal."""
-    audit.append(
+    await audit.append(
         turn.session.user.sub,
         name_audited_action(tool_name),
         outcome,
@@ -122,11 +122,15 @@ def record_tool_entry(
     )
 
 
-def deny_tool_call(turn: Turn, tool_name: str, args: dict, reason: str) -> dict:
+async def deny_tool_call(
+    turn: Turn, tool_name: str, args: dict, reason: str
+) -> dict:
     """Record a refused tool call and return the output for it."""
     logger.warning("tool_call_denied", tool_name=tool_name, reason=reason)
     # The arguments keep any identity key: it shows what was attempted.
-    record_tool_entry(turn, tool_name, args, AuditOutcome.DENIED, detail=reason)
+    await record_tool_entry(
+        turn, tool_name, args, AuditOutcome.DENIED, detail=reason
+    )
     return {"error": DENIED_ERROR, "reason": reason, "retryable": False}
 
 
@@ -153,7 +157,9 @@ async def call_mcp_tool(
     # a subscriber. A denied call never reaches the server.
     decision = permissions.admit(turn.session.allowlist, tool_name, args)
     if not decision.allowed:
-        return args, deny_tool_call(turn, tool_name, args, decision.reason)
+        return args, await deny_tool_call(
+            turn, tool_name, args, decision.reason
+        )
     turn.record_tool_use(tool_name)
     # Call the MCP server.
     try:
@@ -179,7 +185,7 @@ async def call_mcp_tool(
             tool_name in PREPARE_TOOL_NAMES
             and error.code == McpErrorCode.ACTION_REFUSED
         ):
-            record_tool_entry(
+            await record_tool_entry(
                 turn,
                 tool_name,
                 args,
@@ -195,7 +201,7 @@ async def call_mcp_tool(
         return args, await create_card(turn, tool_name, args, result)
     # A ticket hands the request to an operator: the journal keeps it.
     if tool_name == ToolName.CREATE_TICKET and result.get("ticket_id"):
-        record_tool_entry(
+        await record_tool_entry(
             turn,
             tool_name,
             args,
@@ -215,7 +221,7 @@ def build_agent_tool(turn: Turn, tool_name: str) -> FunctionTool:
         model_args, tool_output = await call_mcp_tool(
             turn, tool_name, input_json
         )
-        telemetry.record_tool_call(
+        await telemetry.record_tool_call(
             turn.trace_id,
             tool_name,
             # The ticket's note retells the subscriber; the ticket keeps it.

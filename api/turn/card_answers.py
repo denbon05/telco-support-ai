@@ -126,7 +126,7 @@ async def execute_pending(turn: Turn, card: Card) -> str:
             pending_id=card.pending_id,
             error_type=type(error).__name__,
         )
-        record_card_entry(
+        await record_card_entry(
             turn, card, AuditOutcome.ERROR, detail=type(error).__name__
         )
         # The card stays pending and the key stays free, so the next "yes"
@@ -153,7 +153,7 @@ async def execute_pending(turn: Turn, card: Card) -> str:
         result = parse_execution_result(stored_result.result)
         audit_outcome, audit_detail = classify_execution(result["outcome"])
     # Only a changed account has `before` and `after` in its result.
-    record_card_entry(
+    await record_card_entry(
         turn,
         card,
         audit_outcome,
@@ -166,7 +166,7 @@ async def execute_pending(turn: Turn, card: Card) -> str:
     # it stays pending: while it lives, the subscriber may answer it again or
     # hand it to an operator with its details.
     if result["outcome"] in idempotency.ACCOUNT_CHANGED_OUTCOMES:
-        cards.settle_card(card, CardState.CONFIRMED)
+        await cards.settle_card(card, CardState.CONFIRMED)
     logger.info(
         "action_executed",
         action=card.action,
@@ -177,23 +177,23 @@ async def execute_pending(turn: Turn, card: Card) -> str:
     return messages.build_execution_reply(result)
 
 
-def settle_expired_card(turn: Turn, card: Card) -> None:
+async def settle_expired_card(turn: Turn, card: Card) -> None:
     """Record that the card's lifetime ended before it was confirmed."""
-    cards.settle_card(card, CardState.EXPIRED)
-    record_card_entry(turn, card, AuditOutcome.EXPIRED)
+    await cards.settle_card(card, CardState.EXPIRED)
+    await record_card_entry(turn, card, AuditOutcome.EXPIRED)
 
 
-def refuse_confirmation(turn: Turn, card: Card, reason: str) -> str:
+async def refuse_confirmation(turn: Turn, card: Card, reason: str) -> str:
     """Record the policy's refusal of a "yes" and return the reply for it."""
     if reason == PolicyReason.CONFIRMATION_EXPIRED:
         # The card was live when read, but the policy's deadline, counted in
         # whole seconds from the Prepare, comes up to a second before the
         # database's: a "yes" at the very end of the lifetime gets here.
-        settle_expired_card(turn, card)
+        await settle_expired_card(turn, card)
         return messages.CARD_EXPIRED
     # The card stays pending: "operator" can still turn it into a ticket, and
     # its note lists this refusal among the attempts.
-    record_card_entry(turn, card, AuditOutcome.DENIED, detail=reason)
+    await record_card_entry(turn, card, AuditOutcome.DENIED, detail=reason)
     return REFUSAL_REPLY_BY_REASON.get(reason, messages.OPERATION_DENIED)
 
 
@@ -206,7 +206,7 @@ async def confirm_and_execute(turn: Turn, card: Card) -> str:
     if decision.allowed:
         decision = await pep.execute(card, guard_ok=turn.guard_ok)
     if not decision.allowed:
-        return refuse_confirmation(turn, card, decision.reason)
+        return await refuse_confirmation(turn, card, decision.reason)
     return await execute_pending(turn, card)
 
 
@@ -217,12 +217,12 @@ def format_attempt(entry: dict) -> str:
     return entry["outcome"]
 
 
-def build_ticket_note(card: Card) -> str:
+async def build_ticket_note(card: Card) -> str:
     """Return the card's rows, then a line with its execution attempts."""
     card_rows = "; ".join(format_card_rows(card))
     attempts = [
         format_attempt(entry)
-        for entry in audit.find_card_entries(build_idempotency_key(card))
+        for entry in await audit.find_card_entries(build_idempotency_key(card))
     ]
     attempts_line = (
         TICKET_ATTEMPTS_LINE.format(attempts=", ".join(attempts))
@@ -242,7 +242,7 @@ async def escalate_card(turn: Turn, card: Card) -> str:
         ToolName.CREATE_TICKET,
         {
             "subject": TICKET_SUBJECTS.get(card.action, card.action),
-            "note": build_ticket_note(card),
+            "note": await build_ticket_note(card),
         },
     )
     ticket_id = parse_ticket_result(ticket_answer).get("ticket_id")
@@ -250,13 +250,15 @@ async def escalate_card(turn: Turn, card: Card) -> str:
         # No ticket was opened: the card stays live and the subscriber may
         # ask again.
         logger.error("ticket_failed", pending_id=card.pending_id)
-        record_card_entry(
+        await record_card_entry(
             turn, card, AuditOutcome.ERROR, detail=TICKET_FAILED_DETAIL
         )
         return messages.TICKET_FAILED
     # Rejected only once the ticket exists, so a failure leaves the card live.
-    cards.settle_card(card, CardState.REJECTED)
-    record_card_entry(turn, card, AuditOutcome.ESCALATED, detail=str(ticket_id))
+    await cards.settle_card(card, CardState.REJECTED)
+    await record_card_entry(
+        turn, card, AuditOutcome.ESCALATED, detail=str(ticket_id)
+    )
     logger.info("ticket_created", ticket_id=ticket_id)
     return messages.TICKET_CREATED.format(ticket_id=ticket_id)
 
@@ -292,8 +294,8 @@ async def apply_card_answer(
     if answer is CardAnswer.OPERATOR:
         return await escalate_card(turn, card)
     # "no" cancels the card.
-    cards.settle_card(card, CardState.REJECTED)
-    record_card_entry(turn, card, AuditOutcome.REJECTED_BY_USER)
+    await cards.settle_card(card, CardState.REJECTED)
+    await record_card_entry(turn, card, AuditOutcome.REJECTED_BY_USER)
     return messages.CARD_REJECTED
 
 
@@ -323,7 +325,7 @@ async def decide_card(
             return messages.INPUT_REFUSED
         # The id names the card exactly; the same rules as for a typed answer
         # decide what the press does.
-        card = cards.find_card(session.session_id, pending_id)
+        card = await cards.find_card(session.session_id, pending_id)
         reply = await apply_card_answer(turn, card, answer)
         if reply is None:
             return None

@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from mcp.server.auth.middleware.auth_context import get_access_token
 
 from core import db
@@ -28,9 +30,12 @@ kb = make_mcp_server(
 )
 
 
-def _lexical_fallback(query: str) -> list[dict]:
-    """Если вектор не найден (снапшот не загружен) — лексический поиск."""
-    rows = db.fetchall("SELECT source, title, body FROM kb_chunks")
+async def _lexical_fallback(query: str) -> list[dict]:
+    """Return the three articles that share the most words with the query.
+
+    The search without a query vector: no embedding model answered.
+    """
+    rows = await db.fetchall("SELECT source, title, body FROM kb_chunks")
     tokens = set(query.lower().split())
     scored = sorted(
         rows,
@@ -44,7 +49,7 @@ def _lexical_fallback(query: str) -> list[dict]:
 
 
 @kb.tool()
-def search_kb(query: str, limit: int = 2) -> dict:
+async def search_kb(query: str, limit: int = 2) -> dict:
     """Search the knowledge base: plans, charge and plan change rules, add-ons, FAQ.
 
     Returns the matching articles with a source field: cite it in the
@@ -52,11 +57,11 @@ def search_kb(query: str, limit: int = 2) -> dict:
     """
     _at = get_access_token()  # доступ только с валидным токеном
     limit = max(1, min(limit, 5))
-    qvec = _query_vector(query)
+    qvec = await _query_vector(query)
     if qvec is None:
-        hits = _lexical_fallback(query)
+        hits = await _lexical_fallback(query)
     else:
-        hits = db.fetchall(
+        hits = await db.fetchall(
             "SELECT source, title, body FROM kb_chunks"
             " ORDER BY embedding <=> %s::vector LIMIT %s",
             (_vector_literal(qvec), limit),
@@ -73,10 +78,13 @@ def search_kb(query: str, limit: int = 2) -> dict:
     }
 
 
-def _query_vector(query: str) -> list[float] | None:
-    """Вектор запроса считается на лету; без доступной модели — None."""
+async def _query_vector(query: str) -> list[float] | None:
+    """Return the query's vector, or None when no embedding model answers."""
     try:
-        return embed([QUERY_PREFIX + query])[0]
+        # embed is a blocking HTTP call: a thread keeps the event loop free,
+        # as it was while the whole tool ran in one.
+        vectors = await asyncio.to_thread(embed, [QUERY_PREFIX + query])
+        return vectors[0]
     except Exception as error:  # noqa: BLE001 -- no model: search by words
         logger.warning(
             "kb_embedding_unavailable", error_type=type(error).__name__

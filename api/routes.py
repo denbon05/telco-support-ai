@@ -21,7 +21,7 @@ from api.repositories.cards import CardState
 from api.sessions import Session
 from api.turn import card_answers, messages, run
 from api.turn.answers import CardAnswer
-from core import config
+from core import config, db
 from core.logging import get_logger, read_trace_id
 
 logger = get_logger(__name__)
@@ -54,7 +54,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     config.setup_model()
     # Built now, so a wrong secondary setup stops the start, not a turn.
     llm_pool.load_pool()
-    yield
+    async with db.open_pool():
+        yield
 
 
 app = FastAPI(lifespan=lifespan)

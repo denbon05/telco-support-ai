@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import yaml
@@ -24,12 +25,13 @@ def _vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{component:.6f}" for component in vector) + "]"
 
 
-def seed() -> dict:
+async def seed() -> dict:
+    """Replace the demo data and the knowledge base; return their sizes."""
     demo = yaml.safe_load(DEMO_FILE.read_text(encoding="utf-8"))
 
-    with db.connect() as conn, conn.cursor() as cur:
-        # домен оператора: чистая перезаливка; контурные таблицы сессий,
-        # карточек и идемпотентности тоже сбрасываются — reset = исходное демо
+    async with db.transaction() as cursor:
+        # The operator's domain is loaded anew; the cards and idempotency keys
+        # are emptied too, so a reset brings back the initial demo.
         for table in (
             "billing_events",
             "tariff_change_log",
@@ -40,13 +42,12 @@ def seed() -> dict:
             "kb_chunks",
             "idempotency",
             "pending_cards",
-            "sessions",
             "users",
         ):
-            cur.execute(f"delete from {table}")
+            await cursor.execute(f"delete from {table}")
 
         for tariff in demo["tariffs"]:
-            cur.execute(
+            await cursor.execute(
                 "insert into tariffs(name, price, data_gb, description, available)"
                 " values (%s, %s, %s, %s, %s)",
                 (
@@ -61,7 +62,7 @@ def seed() -> dict:
         login_by_sub: dict[str, str] = {}
         # все пользователи контура (включая оператора без абонентской записи)
         for user in _users():
-            cur.execute(
+            await cursor.execute(
                 "insert into users(login, sub, name, role, scopes)"
                 " values (%s, %s, %s, %s, %s)"
                 " on conflict (login) do update set sub = excluded.sub,"
@@ -75,7 +76,7 @@ def seed() -> dict:
                 ),
             )
         for subscriber in demo["subscribers"]:
-            cur.execute(
+            await cursor.execute(
                 "insert into subscribers(sub, login, name, phone, email, tariff, balance)"
                 " values (%s, %s, %s, %s, %s, %s, %s)",
                 (
@@ -98,14 +99,14 @@ def seed() -> dict:
                     ),
                     0,
                 )
-                cur.execute(
+                await cursor.execute(
                     "insert into subscriber_services(sub, service, enabled, price)"
                     " values (%s, %s, %s, %s)",
                     (subscriber["sub"], svc["name"], svc["enabled"], price),
                 )
 
         for charge in demo["charges"]:
-            cur.execute(
+            await cursor.execute(
                 "insert into billing_events(sub, month, label, amount)"
                 " values (%s, %s, %s, %s)",
                 (
@@ -119,7 +120,7 @@ def seed() -> dict:
         # база знаний: статьи + векторы из снапшота
         articles = json.loads(SNAPSHOT_FILE.read_text(encoding="utf-8"))
         for article in articles:
-            cur.execute(
+            await cursor.execute(
                 "insert into kb_chunks(source, title, body, embedding)"
                 " values (%s, %s, %s, %s::vector)",
                 (
@@ -129,8 +130,6 @@ def seed() -> dict:
                     _vector_literal(article["vector"]),
                 ),
             )
-
-        conn.commit()
 
     return {
         "users": len(demo["subscribers"]),
@@ -154,5 +153,11 @@ def _users() -> list[dict]:
     ]
 
 
+async def seed_with_pool() -> dict:
+    """Seed, as seed does, in a pool of its own."""
+    async with db.open_pool():
+        return await seed()
+
+
 if __name__ == "__main__":
-    print("seed:", seed())
+    print("seed:", asyncio.run(seed_with_pool()))

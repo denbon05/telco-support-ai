@@ -5,7 +5,7 @@ import pytest
 from api.repositories import audit, telemetry
 
 
-def do_nothing(*_args, **_kwargs) -> None:
+async def do_nothing(*_args, **_kwargs) -> None:
     """Accept any arguments and do nothing."""
 
 

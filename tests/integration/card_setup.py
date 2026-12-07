@@ -1,9 +1,12 @@
 """A pending card in the database, stored the way the app stores one."""
 
+import asyncio
+
 from actions.contracts import ActionKind
 from api.repositories import cards
 from api.repositories.cards import Card
 from api.turn.state import Turn
+from tests.integration.pool import await_with_pool
 
 
 def store_tariff_card(turn: Turn) -> Card:
@@ -15,5 +18,5 @@ def store_tariff_card(turn: Turn) -> Card:
         details={"tariff": "Family"},
         view={"New": "Family, €30/month"},
     )
-    cards.store_card(card, trace_id=turn.trace_id)
+    asyncio.run(await_with_pool(cards.store_card(card, trace_id=turn.trace_id)))
     return card

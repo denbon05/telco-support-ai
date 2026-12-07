@@ -163,7 +163,7 @@ async def send_code_and_editor_replies(
     # The card, read again: the editor may have taken a while, so the card's
     # state and the seconds it has left must be current.
     current_card = (
-        cards.find_card(turn.session.session_id, card.pending_id)
+        await cards.find_card(turn.session.session_id, card.pending_id)
         if card
         else None
     )
@@ -220,7 +220,7 @@ async def send_code_and_editor_replies(
         # A slow turn outlived the card: it can't be answered any more, so
         # it isn't shown, and the subscriber learns why.
         logger.info("card_expired", pending_id=current_card.pending_id)
-        settle_expired_card(turn, current_card)
+        await settle_expired_card(turn, current_card)
         await emit(
             {"type": "reply", "text": messages.CARD_EXPIRED, "sources": []}
         )

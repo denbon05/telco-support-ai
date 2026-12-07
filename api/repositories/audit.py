@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from enum import StrEnum
@@ -41,7 +42,7 @@ def to_json(value: object) -> str | None:
     return None if value is None else json.dumps(value, ensure_ascii=False)
 
 
-def append(
+async def append(
     who: str,
     what: str,
     outcome: str,
@@ -58,7 +59,7 @@ def append(
     if outcome not in OUTCOMES:
         raise ValueError(f"unknown audit outcome: {outcome}")
     try:
-        db.execute(
+        await db.execute(
             """
             insert into audit_log (
                 trace_id, session_id, who, what, outcome,
@@ -98,10 +99,10 @@ def append(
         )
 
 
-def tail(limit: int = 20, who: str | None = None) -> list[dict]:
+async def tail(limit: int = 20, who: str | None = None) -> list[dict]:
     """Return the newest entries, of one subscriber if given, oldest first."""
     # A NULL `who` matches every entry.
-    newest_entries = db.fetchall(
+    newest_entries = await db.fetchall(
         """
         select *
         from audit_log
@@ -114,9 +115,9 @@ def tail(limit: int = 20, who: str | None = None) -> list[dict]:
     return list(reversed(newest_entries))
 
 
-def find_card_entries(idempotency_key: str) -> list[dict]:
+async def find_card_entries(idempotency_key: str) -> list[dict]:
     """Return the entries with this idempotency key, oldest first."""
-    return db.fetchall(
+    return await db.fetchall(
         """
         select *
         from audit_log
@@ -127,14 +128,14 @@ def find_card_entries(idempotency_key: str) -> list[dict]:
     )
 
 
-def trace(trace_id: str) -> list[dict]:
+async def trace(trace_id: str) -> list[dict]:
     """Return the trace's rows of the four journals, in time order.
 
     Each item is a table row plus `source`, the table's name: audit entries,
     LLM calls, tool calls and policy decisions. An audit entry also has
     `card_trace_id`: the trace that created its card, if any.
     """
-    audit_entries = db.fetchall(
+    audit_entries = await db.fetchall(
         """
         select audit_log.*, pending_cards.trace_id as card_trace_id
         from audit_log
@@ -145,7 +146,7 @@ def trace(trace_id: str) -> list[dict]:
         """,
         (trace_id,),
     )
-    llm_calls = db.fetchall(
+    llm_calls = await db.fetchall(
         """
         select *
         from llm_calls
@@ -153,7 +154,7 @@ def trace(trace_id: str) -> list[dict]:
         """,
         (trace_id,),
     )
-    tool_calls = db.fetchall(
+    tool_calls = await db.fetchall(
         """
         select *
         from tool_calls
@@ -161,7 +162,7 @@ def trace(trace_id: str) -> list[dict]:
         """,
         (trace_id,),
     )
-    policy_decisions = db.fetchall(
+    policy_decisions = await db.fetchall(
         """
         select *
         from policy_events
@@ -181,9 +182,9 @@ def trace(trace_id: str) -> list[dict]:
     return sorted(timeline, key=lambda item: (item["ts"], item["id"]))
 
 
-def find_newest_trace_id() -> str | None:
+async def find_newest_trace_id() -> str | None:
     """Return the trace id of the newest row of the four tables."""
-    newest_row = db.fetchone(
+    newest_row = await db.fetchone(
         """
         select trace_id
         from (
@@ -249,14 +250,14 @@ def format_trace_item(item: dict) -> str:
     return f"{time_of_day} {item['source']:<14} " + "  ".join(fields)
 
 
-def find_card_history(
+async def find_card_history(
     idempotency_key: str, card_trace_id: str | None
 ) -> list[dict]:
     """Return the items of the turn that created the card and of its answers."""
     # Every turn that answered the card left an audit entry with its key.
     answer_trace_ids = {
         entry["trace_id"]
-        for entry in find_card_entries(idempotency_key)
+        for entry in await find_card_entries(idempotency_key)
         if entry["trace_id"]
     }
     # The card's own turn is unknown once its row is gone: `make reset`
@@ -265,11 +266,11 @@ def find_card_history(
     return [
         item
         for trace_id in card_trace_ids | answer_trace_ids
-        for item in trace(trace_id)
+        for item in await trace(trace_id)
     ]
 
 
-def add_card_histories(timeline: list[dict]) -> list[dict]:
+async def add_card_histories(timeline: list[dict]) -> list[dict]:
     """Return the timeline with the history of each card it is about.
 
     Every item appears once, and all of them are in time order.
@@ -283,26 +284,26 @@ def add_card_histories(timeline: list[dict]) -> list[dict]:
     # a row, its table and id, keeps it from appearing twice.
     item_by_row = {(item["source"], item["id"]): item for item in timeline}
     for idempotency_key, card_trace_id in card_trace_by_key.items():
-        for item in find_card_history(idempotency_key, card_trace_id):
+        for item in await find_card_history(idempotency_key, card_trace_id):
             item_by_row.setdefault((item["source"], item["id"]), item)
     return sorted(
         item_by_row.values(), key=lambda item: (item["ts"], item["id"])
     )
 
 
-def print_trace(trace_id: str | None) -> None:
+async def print_trace(trace_id: str | None) -> None:
     """Print a trace, or the newest one when no id is given.
 
     A turn that answered a card shows only the answer, while the card's story
     spans several turns. So the card's whole history is printed with it: the
     turn that created the card and every answer to it, each under its turn.
     """
-    trace_id = trace_id or find_newest_trace_id()
+    trace_id = trace_id or await find_newest_trace_id()
     if trace_id is None:
         print("no traces yet")
         return
     print(f"trace {trace_id}")
-    items = add_card_histories(trace(trace_id))
+    items = await add_card_histories(await trace(trace_id))
     shows_several_turns = len({item["trace_id"] for item in items}) > 1
     shown_turn_id = None
     for item in items:
@@ -312,5 +313,13 @@ def print_trace(trace_id: str | None) -> None:
         print(format_trace_item(item))
 
 
+async def print_trace_with_pool(trace_id: str | None) -> None:
+    """Print a trace, as print_trace does, in a pool of its own."""
+    async with db.open_pool():
+        await print_trace(trace_id)
+
+
 if __name__ == "__main__":
-    print_trace(sys.argv[1] if len(sys.argv) > 1 else None)
+    asyncio.run(
+        print_trace_with_pool(sys.argv[1] if len(sys.argv) > 1 else None)
+    )

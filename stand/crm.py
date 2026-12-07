@@ -55,10 +55,10 @@ def _require_role(*roles: str) -> tuple[str, dict]:
 
 
 @crm.tool()
-def get_my_profile() -> dict:
+async def get_my_profile() -> dict:
     """The calling subscriber's name, phone, email, balance, plan (tariff) and add-ons (services)."""
     sub, _ = _subject()
-    record = store.subscriber(sub)
+    record = await store.subscriber(sub)
     if record is None:
         return {"error": "not_found"}
     return {
@@ -68,18 +68,18 @@ def get_my_profile() -> dict:
         "email": record["email"],
         "tariff": record["tariff"],
         "balance": float(record["balance"]),
-        "services": store.subscriber_services(sub),
+        "services": await store.subscriber_services(sub),
     }
 
 
 @crm.tool()
-def get_my_tariff() -> dict:
+async def get_my_tariff() -> dict:
     """The calling subscriber's current plan (tariff): name, monthly price, what it includes."""
     sub, _ = _subject()
-    record = store.subscriber(sub)
+    record = await store.subscriber(sub)
     if record is None:
         return {"error": "not_found"}
-    tariff = store.tariff(record["tariff"]) or {}
+    tariff = await store.tariff(record["tariff"]) or {}
     return {
         "subscriber_id": sub,
         "tariff": record["tariff"],
@@ -90,22 +90,24 @@ def get_my_tariff() -> dict:
 
 
 @crm.tool()
-def list_tariffs() -> dict:
+async def list_tariffs() -> dict:
     """The plans (tariffs) open for switching to, with price and contents (public data)."""
     return {
-        "tariffs": [tariff for tariff in store.tariffs() if tariff["available"]]
+        "tariffs": [
+            tariff for tariff in await store.tariffs() if tariff["available"]
+        ]
     }
 
 
 @crm.tool()
-def get_subscriber_overview(subscriber_id: str) -> dict:
+async def get_subscriber_overview(subscriber_id: str) -> dict:
     """A subscriber's overview for a support operator (role=operator): id, name, plan.
 
     The only tool that takes another subscriber's id: the server checks
     the role in the token's claims.
     """
     _sub, _claims = _require_role("operator")
-    record = store.subscriber(subscriber_id)
+    record = await store.subscriber(subscriber_id)
     if record is None:
         return {"error": "not_found"}
     return {

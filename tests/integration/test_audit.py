@@ -1,5 +1,7 @@
 """The audit journal and a turn's trace, on the real tables."""
 
+import asyncio
+
 import pytest
 
 from api.repositories import audit, telemetry
@@ -7,6 +9,7 @@ from api.turn import journal
 from core.logging import make_trace_id
 from pdp.service import _audit as record_policy_decision
 from tests.integration.card_setup import store_tariff_card
+from tests.integration.pool import await_with_pool
 from tests.integration.stub_mcp import StubMcpPool, make_turn
 
 SUBSCRIBER_ID = "u_1111"
@@ -25,43 +28,48 @@ def test_trace_lists_a_turns_records_in_time_order():
     # Six records of the turn, in this order: a model run, a tool call, the
     # PDP's decision, then three audit entries. Only the first entry is about
     # the card.
-    telemetry.record_llm_call(
-        trace_id=trace_id,
-        agent="planner",
-        model="test-model",
-        provider="primary",
-        input_tokens=812,
-        output_tokens=64,
-        cost_usd=0.0526,
-        latency_ms=1820,
-    )
-    telemetry.record_tool_call(trace_id, "get_my_tariff", {}, "ok", 95)
-    record_policy_decision(
-        "sess_1a2b3c4d", SUBSCRIBER_ID, "Execute", "Allow", "", trace_id
-    )
-    audit.append(
-        SUBSCRIBER_ID,
-        "tariff_change",
-        "executed",
-        trace_id=trace_id,
-        idempotency_key=journal.build_idempotency_key(card),
-    )
-    audit.append(
-        OTHER_SUBSCRIBER_ID,
-        "create_ticket",
-        "escalated",
-        trace_id=trace_id,
-        detail="t_1674",
-    )
-    audit.append(
-        SUBSCRIBER_ID,
-        "create_ticket",
-        "escalated",
-        trace_id=trace_id,
-        detail="t_1675",
-    )
+    async def record_the_turn() -> None:
+        await telemetry.record_llm_call(
+            trace_id=trace_id,
+            agent="planner",
+            model="test-model",
+            provider="primary",
+            input_tokens=812,
+            output_tokens=64,
+            cost_usd=0.0526,
+            latency_ms=1820,
+        )
+        await telemetry.record_tool_call(
+            trace_id, "get_my_tariff", {}, "ok", 95
+        )
+        await record_policy_decision(
+            "sess_1a2b3c4d", SUBSCRIBER_ID, "Execute", "Allow", "", trace_id
+        )
+        await audit.append(
+            SUBSCRIBER_ID,
+            "tariff_change",
+            "executed",
+            trace_id=trace_id,
+            idempotency_key=journal.build_idempotency_key(card),
+        )
+        await audit.append(
+            OTHER_SUBSCRIBER_ID,
+            "create_ticket",
+            "escalated",
+            trace_id=trace_id,
+            detail="t_1674",
+        )
+        await audit.append(
+            SUBSCRIBER_ID,
+            "create_ticket",
+            "escalated",
+            trace_id=trace_id,
+            detail="t_1675",
+        )
 
-    timeline = audit.trace(trace_id)
+    asyncio.run(await_with_pool(record_the_turn()))
+
+    timeline = asyncio.run(await_with_pool(audit.trace(trace_id)))
 
     # The four tables come back as one list, in the order they were written.
     # Only the entry with the card's key points to the turn that created the
@@ -79,7 +87,10 @@ def test_trace_lists_a_turns_records_in_time_order():
     ]
     # tail() keeps one subscriber's entries, oldest first: the other
     # subscriber's ticket t_1674 is left out.
-    assert [entry["detail"] for entry in audit.tail(who=SUBSCRIBER_ID)] == [
+    subscriber_entries = asyncio.run(
+        await_with_pool(audit.tail(who=SUBSCRIBER_ID))
+    )
+    assert [entry["detail"] for entry in subscriber_entries] == [
         None,
         "t_1675",
     ]
@@ -90,32 +101,39 @@ def test_card_history_holds_every_answer_turn_whole():
     card_turn = make_turn(StubMcpPool({}))
     card = store_tariff_card(card_turn)
     key = journal.build_idempotency_key(card)
-    telemetry.record_tool_call(
-        card_turn.trace_id, "prepare_tariff_change", {}, "card_created", 80
-    )
-    # Each answer turn: the PDP's decision, then the audit entry.
     first_answer, second_answer = make_trace_id(), make_trace_id()
-    for answer_trace_id, outcome in [
-        (first_answer, "executed"),
-        (second_answer, "duplicate_suppressed"),
-    ]:
-        record_policy_decision(
-            card_turn.session.session_id,
-            SUBSCRIBER_ID,
-            "Execute",
-            "Allow",
-            "",
-            answer_trace_id,
-        )
-        audit.append(
-            SUBSCRIBER_ID,
-            "tariff_change",
-            outcome,
-            trace_id=answer_trace_id,
-            idempotency_key=key,
-        )
 
-    items = audit.add_card_histories(audit.trace(first_answer))
+    async def record_the_turns() -> None:
+        await telemetry.record_tool_call(
+            card_turn.trace_id, "prepare_tariff_change", {}, "card_created", 80
+        )
+        # Each answer turn: the PDP's decision, then the audit entry.
+        for answer_trace_id, outcome in [
+            (first_answer, "executed"),
+            (second_answer, "duplicate_suppressed"),
+        ]:
+            await record_policy_decision(
+                card_turn.session.session_id,
+                SUBSCRIBER_ID,
+                "Execute",
+                "Allow",
+                "",
+                answer_trace_id,
+            )
+            await audit.append(
+                SUBSCRIBER_ID,
+                "tariff_change",
+                outcome,
+                trace_id=answer_trace_id,
+                idempotency_key=key,
+            )
+
+    async def read_the_first_answer() -> list[dict]:
+        return await audit.add_card_histories(await audit.trace(first_answer))
+
+    asyncio.run(await_with_pool(record_the_turns()))
+
+    items = asyncio.run(await_with_pool(read_the_first_answer()))
 
     assert [(item["trace_id"], item["source"]) for item in items] == [
         (card_turn.trace_id, "tool_calls"),
@@ -129,6 +147,10 @@ def test_card_history_holds_every_answer_turn_whole():
 def test_unknown_outcome_is_refused():
     """The set of outcomes is fixed, so nothing is written."""
     with pytest.raises(ValueError):
-        audit.append(SUBSCRIBER_ID, "tariff_change", "approved")
+        asyncio.run(
+            await_with_pool(
+                audit.append(SUBSCRIBER_ID, "tariff_change", "approved")
+            )
+        )
 
-    assert audit.tail() == []
+    assert asyncio.run(await_with_pool(audit.tail())) == []

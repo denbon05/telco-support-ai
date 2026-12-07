@@ -82,12 +82,12 @@ def build_new_card(
     )
 
 
-def store_card(card: Card, *, trace_id: str | None) -> None:
+async def store_card(card: Card, *, trace_id: str | None) -> None:
     """Store the card as its session's pending one."""
-    with db.connect() as conn, conn.cursor() as cur:
+    async with db.transaction() as cursor:
         # A session waits for one answer at a time: the new card replaces
         # the one still pending.
-        cur.execute(
+        await cursor.execute(
             """
             update pending_cards
             set state = %s
@@ -95,7 +95,7 @@ def store_card(card: Card, *, trace_id: str | None) -> None:
             """,
             (CardState.REPLACED, card.session_id, CardState.PENDING),
         )
-        cur.execute(
+        await cursor.execute(
             """
             insert into pending_cards (
                 pending_id, session_id, sub, action, details, card, trace_id,
@@ -118,7 +118,6 @@ def store_card(card: Card, *, trace_id: str | None) -> None:
                 config.CARD_TTL_SEC,
             ),
         )
-        conn.commit()
 
 
 def build_card(card_row: dict) -> Card:
@@ -136,9 +135,9 @@ def build_card(card_row: dict) -> Card:
     )
 
 
-def find_latest_card(session_id: str) -> Card | None:
+async def find_latest_card(session_id: str) -> Card | None:
     """Return the session's newest card in any state, expired or not."""
-    card_row = db.fetchone(
+    card_row = await db.fetchone(
         f"""
         select {CARD_COLUMNS}
         from pending_cards
@@ -151,9 +150,9 @@ def find_latest_card(session_id: str) -> Card | None:
     return build_card(card_row) if card_row else None
 
 
-def find_card(session_id: str, pending_id: str) -> Card | None:
+async def find_card(session_id: str, pending_id: str) -> Card | None:
     """Return the session's card with this id in any state, expired or not."""
-    card_row = db.fetchone(
+    card_row = await db.fetchone(
         f"""
         select {CARD_COLUMNS}
         from pending_cards
@@ -164,9 +163,9 @@ def find_card(session_id: str, pending_id: str) -> Card | None:
     return build_card(card_row) if card_row else None
 
 
-def settle_card(card: Card, state: CardState) -> None:
+async def settle_card(card: Card, state: CardState) -> None:
     """Record how the card ended."""
-    db.execute(
+    await db.execute(
         """
         update pending_cards
         set state = %s

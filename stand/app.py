@@ -27,7 +27,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from core import config
+from core import config, db
 from core.server_auth import build_root_metadata_routes
 from stand import billing, crm, kb, rest
 from stand.issuer import issuer_routes
@@ -41,18 +41,19 @@ async def health(request: Request) -> JSONResponse:
 
 @asynccontextmanager
 async def lifespan(app):
-    """Session managers обязаны жить в event loop сервера (uvicorn)."""
+    """Run the MCP session managers and the database pool in uvicorn's loop."""
     managers = [
         server.session_manager.run()
         for server in (crm.crm, billing.billing, kb.kb)
     ]
-    for manager in managers:
-        await manager.__aenter__()
-    try:
-        yield
-    finally:
+    async with db.open_pool():
         for manager in managers:
-            await manager.__aexit__(None, None, None)
+            await manager.__aenter__()
+        try:
+            yield
+        finally:
+            for manager in managers:
+                await manager.__aexit__(None, None, None)
 
 
 def build_app() -> Starlette:

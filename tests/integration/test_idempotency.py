@@ -8,6 +8,7 @@ import pytest
 
 from api.repositories import idempotency
 from core import config, db
+from tests.integration.pool import await_with_pool
 
 ANNA_SUB = config.USERS["anna-client"].sub
 
@@ -37,17 +38,23 @@ def execute(
 ) -> idempotency.StoredResult:
     """Run the operation under the key as anna's tariff change."""
     return asyncio.run(
-        idempotency.execute(
-            idempotency_key, ANNA_SUB, "tariff_change", operation
+        await_with_pool(
+            idempotency.execute(
+                idempotency_key, ANNA_SUB, "tariff_change", operation
+            )
         )
     )
 
 
 def fetch_stored_row(idempotency_key: str) -> dict | None:
     """Return the row the table holds for the key."""
-    return db.fetchone(
-        "select sub, action, result from idempotency where key = %s",
-        (idempotency_key,),
+    return asyncio.run(
+        await_with_pool(
+            db.fetchone(
+                "select sub, action, result from idempotency where key = %s",
+                (idempotency_key,),
+            )
+        )
     )
 
 
@@ -120,7 +127,7 @@ def test_key_stored_by_the_billing_mock_does_not_fail_the_call(
     # The billing mock writes the same key to this table when it changes a
     # tariff, before idempotency.execute stores its own row.
     async def change_tariff_like_billing() -> dict:
-        db.execute(
+        await db.execute(
             "insert into idempotency(key, sub, action, result)"
             " values (%s, %s, 'tariff_change', '{}')",
             (idempotency_key, ANNA_SUB),

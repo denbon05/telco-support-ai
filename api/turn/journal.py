@@ -29,7 +29,7 @@ def build_idempotency_key(card: Card) -> str:
     return f"{card.action}:{card.pending_id}"
 
 
-def record_card_entry(
+async def record_card_entry(
     turn: Turn,
     card: Card,
     outcome: AuditOutcome,
@@ -39,7 +39,7 @@ def record_card_entry(
     detail: str | None = None,
 ) -> None:
     """Add an entry about the card to the audit journal."""
-    audit.append(
+    await audit.append(
         turn.session.user.sub,
         card.action,
         outcome,
@@ -54,7 +54,7 @@ def record_card_entry(
     )
 
 
-def record_check_entry(
+async def record_check_entry(
     turn: Turn,
     outcome: AuditOutcome,
     mode: CheckMode,
@@ -64,7 +64,7 @@ def record_check_entry(
     """Add an entry about a text check to the audit journal."""
     # The mode names what was checked; the text itself never reaches the
     # journal: it may hold names, phones and emails.
-    audit.append(
+    await audit.append(
         turn.session.user.sub,
         mode,
         outcome,
@@ -86,7 +86,7 @@ async def is_input_safe(turn: Turn, text: str) -> bool:
     turn.guard_ok = verdict.available
     if not verdict.available:
         # Reading goes on: the text counts as safe.
-        record_check_entry(
+        await record_check_entry(
             turn, AuditOutcome.GUARDRAIL_DEGRADED, CheckMode.INPUT
         )
         return True
@@ -95,7 +95,7 @@ async def is_input_safe(turn: Turn, text: str) -> bool:
     logger.warning(
         "guardrail_unsafe", mode=CheckMode.INPUT, category=verdict.category
     )
-    record_check_entry(
+    await record_check_entry(
         turn,
         AuditOutcome.GUARDRAIL_UNSAFE,
         CheckMode.INPUT,
@@ -126,7 +126,7 @@ async def is_output_safe(
         # Reading goes on, but no card stage passes the policy any more in
         # this turn.
         turn.guard_ok = False
-        record_check_entry(
+        await record_check_entry(
             turn, AuditOutcome.GUARDRAIL_DEGRADED, CheckMode.OUTPUT
         )
         return True
@@ -136,7 +136,7 @@ async def is_output_safe(
         "guardrail_unsafe", mode=CheckMode.OUTPUT, category=verdict.category
     )
     if card is None:
-        record_check_entry(
+        await record_check_entry(
             turn,
             AuditOutcome.GUARDRAIL_UNSAFE,
             CheckMode.OUTPUT,
@@ -145,8 +145,8 @@ async def is_output_safe(
         return False
     # A turn whose text shows an injection can't be trusted with the card it
     # made: the card takes no answers any more.
-    cards.settle_card(card, CardState.BLOCKED)
-    record_card_entry(
+    await cards.settle_card(card, CardState.BLOCKED)
+    await record_card_entry(
         turn, card, AuditOutcome.GUARDRAIL_UNSAFE, detail=verdict.category
     )
     logger.info("card_blocked", pending_id=card.pending_id)

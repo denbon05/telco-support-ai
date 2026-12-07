@@ -140,7 +140,7 @@ async def run_agent(
             price_usd_per_1m=config.LLM_PRICE_USD_PER_1M,
         )
     # The trace id comes from the log context, so callers don't pass it.
-    telemetry.record_llm_call(
+    await telemetry.record_llm_call(
         trace_id=read_trace_id(),
         agent=agent.name,
         model=model,
