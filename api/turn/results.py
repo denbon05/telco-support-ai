@@ -21,6 +21,7 @@ from api.sessions import Session
 from api.turn import messages
 from api.turn.card_answers import settle_expired_card
 from api.turn.journal import is_output_safe
+from api.turn.state import Turn
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -131,7 +132,7 @@ def has_fixed_reply(run: AgentRun) -> bool:
 
 
 async def send_code_and_editor_replies(
-    session: Session,
+    turn: Turn,
     message: str,
     *,
     worker_runs: list[AgentRun],
@@ -155,12 +156,16 @@ async def send_code_and_editor_replies(
     editor_reply = ""
     if editor_runs:
         sources = collect_kb_sources(editor_runs)
-        editor_reply = await write_reply(session, message, editor_runs, sources)
+        editor_reply = await write_reply(
+            turn.session, message, editor_runs, sources
+        )
 
     # The card, read again: the editor may have taken a while, so the card's
     # state and the seconds it has left must be current.
     current_card = (
-        cards.find_card(session.session_id, card.pending_id) if card else None
+        cards.find_card(turn.session.session_id, card.pending_id)
+        if card
+        else None
     )
     live_card = (
         current_card
@@ -170,7 +175,7 @@ async def send_code_and_editor_replies(
     # One check over everything a model wrote or a tool returned in this
     # turn. An unsafe text blocks the live card, so it is never shown.
     if (editor_reply or live_card) and not await is_output_safe(
-        session, editor_reply, live_card, subscriber_message=message
+        turn, editor_reply, live_card, subscriber_message=message
     ):
         editor_reply, sources = messages.OUTPUT_REFUSED, []
         live_card = None
@@ -215,14 +220,14 @@ async def send_code_and_editor_replies(
         # A slow turn outlived the card: it can't be answered any more, so
         # it isn't shown, and the subscriber learns why.
         logger.info("card_expired", pending_id=current_card.pending_id)
-        settle_expired_card(session, current_card)
+        settle_expired_card(turn, current_card)
         await emit(
             {"type": "reply", "text": messages.CARD_EXPIRED, "sources": []}
         )
         sent_texts.append(messages.CARD_EXPIRED)
 
     # The planner sees the turn as one reply: the sent texts joined.
-    session.remember_turn(message, "\n\n".join(sent_texts))
+    turn.session.remember_turn(message, "\n\n".join(sent_texts))
     logger.info(
         "turn_finished",
         sources=len(sources),

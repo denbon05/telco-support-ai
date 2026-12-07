@@ -16,7 +16,7 @@ from api.agents.tools import ToolName
 from api.repositories import audit, cards, idempotency
 from api.repositories.audit import AuditOutcome
 from api.repositories.cards import Card, CardState
-from api.sessions import Session, pep_of
+from api.sessions import Session
 from api.turn import messages
 from api.turn.answers import CardAnswer, classify_card_answer
 from api.turn.journal import (
@@ -24,8 +24,9 @@ from api.turn.journal import (
     format_card_rows,
     is_input_safe,
     record_card_entry,
-    start_trace,
+    start_turn,
 )
+from api.turn.state import Turn
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -106,7 +107,7 @@ async def call_execute_action(
 
 
 # POST-QA: rename to execute_confirmed_card.
-async def execute_pending(session: Session, card: Card) -> str:
+async def execute_pending(turn: Turn, card: Card) -> str:
     """Execute a confirmed card at most once and return the reply."""
     idempotency_key = build_idempotency_key(card)
     # idempotency.execute calls the action server only if the key has no
@@ -114,9 +115,9 @@ async def execute_pending(session: Session, card: Card) -> str:
     try:
         stored_result = await idempotency.execute(
             idempotency_key,
-            session.user.sub,
+            turn.session.user.sub,
             card.action,
-            lambda: call_execute_action(session, card, idempotency_key),
+            lambda: call_execute_action(turn.session, card, idempotency_key),
         )
     except Exception as error:  # noqa: BLE001 -- any failure must end as a reply
         logger.error(
@@ -126,7 +127,7 @@ async def execute_pending(session: Session, card: Card) -> str:
             error_type=type(error).__name__,
         )
         record_card_entry(
-            session, card, AuditOutcome.ERROR, detail=type(error).__name__
+            turn, card, AuditOutcome.ERROR, detail=type(error).__name__
         )
         # The card stays pending and the key stays free, so the next "yes"
         # tries again with the same key.
@@ -153,7 +154,7 @@ async def execute_pending(session: Session, card: Card) -> str:
         audit_outcome, audit_detail = classify_execution(result["outcome"])
     # Only a changed account has `before` and `after` in its result.
     record_card_entry(
-        session,
+        turn,
         card,
         audit_outcome,
         before=result.get("before"),
@@ -176,37 +177,37 @@ async def execute_pending(session: Session, card: Card) -> str:
     return messages.build_execution_reply(result)
 
 
-def settle_expired_card(session: Session, card: Card) -> None:
+def settle_expired_card(turn: Turn, card: Card) -> None:
     """Record that the card's lifetime ended before it was confirmed."""
     cards.settle_card(card, CardState.EXPIRED)
-    record_card_entry(session, card, AuditOutcome.EXPIRED)
+    record_card_entry(turn, card, AuditOutcome.EXPIRED)
 
 
-def refuse_confirmation(session: Session, card: Card, reason: str) -> str:
+def refuse_confirmation(turn: Turn, card: Card, reason: str) -> str:
     """Record the policy's refusal of a "yes" and return the reply for it."""
     if reason == PolicyReason.CONFIRMATION_EXPIRED:
         # The card was live when read, but the policy's deadline, counted in
         # whole seconds from the Prepare, comes up to a second before the
         # database's: a "yes" at the very end of the lifetime gets here.
-        settle_expired_card(session, card)
+        settle_expired_card(turn, card)
         return messages.CARD_EXPIRED
     # The card stays pending: "operator" can still turn it into a ticket, and
     # its note lists this refusal among the attempts.
-    record_card_entry(session, card, AuditOutcome.DENIED, detail=reason)
+    record_card_entry(turn, card, AuditOutcome.DENIED, detail=reason)
     return REFUSAL_REPLY_BY_REASON.get(reason, messages.OPERATION_DENIED)
 
 
-async def confirm_and_execute(session: Session, card: Card) -> str:
+async def confirm_and_execute(turn: Turn, card: Card) -> str:
     """Execute the card if the policy allows the "yes"; return the reply."""
-    pep = pep_of(session)
+    pep = turn.session.pep
     # The PDP decides each stage: first whether the "yes" confirms this card,
     # then whether the confirmed card may run.
-    decision = await pep.confirm(card, guard_ok=session.guard_ok)
+    decision = await pep.confirm(card, guard_ok=turn.guard_ok)
     if decision.allowed:
-        decision = await pep.execute(card, guard_ok=session.guard_ok)
+        decision = await pep.execute(card, guard_ok=turn.guard_ok)
     if not decision.allowed:
-        return refuse_confirmation(session, card, decision.reason)
-    return await execute_pending(session, card)
+        return refuse_confirmation(turn, card, decision.reason)
+    return await execute_pending(turn, card)
 
 
 def format_attempt(entry: dict) -> str:
@@ -231,13 +232,13 @@ def build_ticket_note(card: Card) -> str:
     return f"{card_rows}\n{attempts_line}"
 
 
-async def escalate_card(session: Session, card: Card) -> str:
+async def escalate_card(turn: Turn, card: Card) -> str:
     """Hand the card's action to an operator and return the reply."""
     # The ticket's note lists the card's rows, so the operator sees what was
     # offered, and what happened when the subscriber confirmed it.
-    ticket_answer = await session.mcp.call(
+    ticket_answer = await turn.session.mcp.call(
         # The key of the server that hosts the tool: here "actions".
-        session.mcp.resource_of(ToolName.CREATE_TICKET),
+        turn.session.mcp.resource_of(ToolName.CREATE_TICKET),
         ToolName.CREATE_TICKET,
         {
             "subject": TICKET_SUBJECTS.get(card.action, card.action),
@@ -250,20 +251,18 @@ async def escalate_card(session: Session, card: Card) -> str:
         # ask again.
         logger.error("ticket_failed", pending_id=card.pending_id)
         record_card_entry(
-            session, card, AuditOutcome.ERROR, detail=TICKET_FAILED_DETAIL
+            turn, card, AuditOutcome.ERROR, detail=TICKET_FAILED_DETAIL
         )
         return messages.TICKET_FAILED
     # Rejected only once the ticket exists, so a failure leaves the card live.
     cards.settle_card(card, CardState.REJECTED)
-    record_card_entry(
-        session, card, AuditOutcome.ESCALATED, detail=str(ticket_id)
-    )
+    record_card_entry(turn, card, AuditOutcome.ESCALATED, detail=str(ticket_id))
     logger.info("ticket_created", ticket_id=ticket_id)
     return messages.TICKET_CREATED.format(ticket_id=ticket_id)
 
 
 async def apply_card_answer(
-    session: Session, card: Card | None, answer: CardAnswer
+    turn: Turn, card: Card | None, answer: CardAnswer
 ) -> str | None:
     """Carry out an answer about the card and return the reply.
 
@@ -289,22 +288,22 @@ async def apply_card_answer(
     # "yes" executes the card if the policy allows, "get me an operator" turns
     # it into a ticket.
     if answer is CardAnswer.YES:
-        return await confirm_and_execute(session, card)
+        return await confirm_and_execute(turn, card)
     if answer is CardAnswer.OPERATOR:
-        return await escalate_card(session, card)
+        return await escalate_card(turn, card)
     # "no" cancels the card.
     cards.settle_card(card, CardState.REJECTED)
-    record_card_entry(session, card, AuditOutcome.REJECTED_BY_USER)
+    record_card_entry(turn, card, AuditOutcome.REJECTED_BY_USER)
     return messages.CARD_REJECTED
 
 
 async def apply_message_to_card(
-    session: Session, message: str, latest_card: Card | None
+    turn: Turn, message: str, latest_card: Card | None
 ) -> str | None:
     """Return the reply if the message answers the card, or None if not."""
     # Code reads the message, no model: yes, no, operator or another topic.
     answer = classify_card_answer(message)
-    return await apply_card_answer(session, latest_card, answer)
+    return await apply_card_answer(turn, latest_card, answer)
 
 
 async def decide_card(
@@ -316,16 +315,16 @@ async def decide_card(
     """
     # The same lock as a turn, so an answer never runs in the middle of one.
     async with session.turn_lock:
-        start_trace(session)
+        turn = start_turn(session)
         # Checked like a typed answer. The words can't be unsafe, but the
         # check tells whether the guardrail answers now, on the turn that
         # executes.
-        if not await is_input_safe(session, ANSWER_MESSAGES[answer]):
+        if not await is_input_safe(turn, ANSWER_MESSAGES[answer]):
             return messages.INPUT_REFUSED
         # The id names the card exactly; the same rules as for a typed answer
         # decide what the press does.
         card = cards.find_card(session.session_id, pending_id)
-        reply = await apply_card_answer(session, card, answer)
+        reply = await apply_card_answer(turn, card, answer)
         if reply is None:
             return None
         # The planner sees the press as a typed "yes" or "no" and its reply.

@@ -14,9 +14,9 @@ from api.agents import wrap
 from api.agents.tools import ToolName
 from api.repositories import audit
 from api.repositories.audit import AuditOutcome
-from api.sessions import Session
+from api.turn.state import Turn
 from core import config
-from tests.integration.stub_mcp import StubMcpPool, make_session
+from tests.integration.stub_mcp import StubMcpPool, make_turn
 
 ANNA_SUB = config.USERS["anna-client"].sub
 BEN_SUB = config.USERS["ben-readonly"].sub
@@ -37,23 +37,21 @@ UNKNOWN_TARIFF_REFUSAL = MCPError(
 LONG_TEXT = "n" * 150
 
 
-def call_wrapped_tool(
-    session: Session, tool_name: str, input_json: str
-) -> None:
+def call_wrapped_tool(turn: Turn, tool_name: str, input_json: str) -> None:
     """Call the tool through its wrapper, the way the agent SDK does."""
-    tool = wrap.build_agent_tool(session, tool_name)
+    tool = wrap.build_agent_tool(turn, tool_name)
     # The wrapper never reads the run context, so the test passes none.
     asyncio.run(tool.on_invoke_tool(None, input_json))  # pyright: ignore[reportArgumentType]
 
 
 def fetch_recorded_rows(
-    session: Session, table: str, fields: tuple[str, ...]
+    turn: Turn, table: str, fields: tuple[str, ...]
 ) -> list[dict]:
-    """Return the chosen fields of the rows the session's turn left in a table."""
-    # Each test's session has a trace of its own, so only its rows come back.
+    """Return the chosen fields of the rows the turn left in a table."""
+    # Each test's turn has a trace of its own, so only its rows come back.
     return [
         {field: item[field] for field in fields}
-        for item in audit.trace(session.trace_id)
+        for item in audit.trace(turn.trace_id)
         if item["source"] == table
     ]
 
@@ -115,12 +113,12 @@ def test_every_model_call_leaves_a_tool_call_row(
     tool_name, input_json, tool_result, expected_row
 ):
     """One row per call, whatever happened, with its outcome and arguments."""
-    session = make_session(StubMcpPool({tool_name: tool_result}))
+    turn = make_turn(StubMcpPool({tool_name: tool_result}))
 
-    call_wrapped_tool(session, tool_name, input_json)
+    call_wrapped_tool(turn, tool_name, input_json)
 
     tool_call_rows = fetch_recorded_rows(
-        session, "tool_calls", ("tool", "args", "outcome")
+        turn, "tool_calls", ("tool", "args", "outcome")
     )
     assert tool_call_rows == [{"tool": tool_name, **expected_row}]
 
@@ -171,11 +169,11 @@ def test_refused_call_and_ticket_leave_an_audit_entry(
     tool_name, input_json, tool_result, expected_entry
 ):
     """The journal has the subscriber's attempts, not only executed changes."""
-    session = make_session(StubMcpPool({tool_name: tool_result}))
+    turn = make_turn(StubMcpPool({tool_name: tool_result}))
 
-    call_wrapped_tool(session, tool_name, input_json)
+    call_wrapped_tool(turn, tool_name, input_json)
 
     audit_entries = fetch_recorded_rows(
-        session, "audit_log", ("who", "what", "outcome", "args", "detail")
+        turn, "audit_log", ("who", "what", "outcome", "args", "detail")
     )
     assert audit_entries == [{"who": ANNA_SUB, **expected_entry}]

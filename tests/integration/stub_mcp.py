@@ -1,9 +1,9 @@
-"""A stub MCP pool and a session that uses it and a stub PEP."""
+"""A stub MCP pool, and a session and a turn that use it and a stub PEP."""
 
 from api.sessions import Session
 from api.turn import permissions
+from api.turn.state import Turn
 from core import config
-from core.logging import make_trace_id
 from tests.integration.stub_pep import StubPep
 
 # What anna's token allows: the claims the issuer puts in it.
@@ -56,7 +56,13 @@ def make_session(mcp_pool: StubMcpPool) -> Session:
         tokens=None,  # pyright: ignore[reportArgumentType]
         mcp=mcp_pool,  # pyright: ignore[reportArgumentType]
         allowlist=ANNA_ALLOWLIST,
-        # A trace of its own, so a test finds the rows its session wrote.
-        trace_id=make_trace_id(),
         pep=StubPep(),
     )
+
+
+def make_turn(mcp_pool: StubMcpPool) -> Turn:
+    """Return a turn of a new session of anna backed by the stub MCP pool.
+
+    The turn has a trace of its own, so a test finds the rows it wrote.
+    """
+    return Turn(make_session(mcp_pool))

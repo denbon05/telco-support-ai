@@ -14,8 +14,8 @@ from agents import Agent
 from api.agents.llm import build_agent
 from api.agents.tools import PREPARE_TOOL_NAMES, ToolName
 from api.agents.wrap import build_agent_tools, stop_run_at_denial
-from api.sessions import Session
 from api.turn import permissions
+from api.turn.state import Turn
 from core.config import CURRENCY
 
 # The tools still say tariff and service; this line goes once they are renamed.
@@ -202,16 +202,16 @@ def choose_prompt(agent_id: str, visible_tool_names: frozenset[str]) -> str:
 
 
 def build_worker_agents(
-    session: Session, agent_ids: tuple[str, ...]
+    turn: Turn, agent_ids: tuple[str, ...]
 ) -> dict[str, Agent]:
     """Return the requested agents, each with only the tools of its domain."""
-    visible_tool_names = frozenset(session.list_visible_tools())
+    visible_tool_names = frozenset(turn.session.list_visible_tools())
     return {
         agent_id: build_agent(
             agent_id,
             choose_prompt(agent_id, visible_tool_names),
             tools=list(
-                build_agent_tools(session, list(AGENT_SPECS[agent_id].tools))
+                build_agent_tools(turn, list(AGENT_SPECS[agent_id].tools))
             ),
             tool_use_behavior=stop_run_at_denial,
         )

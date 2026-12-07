@@ -23,8 +23,8 @@ from api.agents.tools import (
 )
 from api.repositories import audit, cards, telemetry
 from api.repositories.audit import AuditOutcome
-from api.sessions import Session, pep_of
 from api.turn import messages, permissions
+from api.turn.state import Turn
 from core.logging import get_logger, shorten_for_log
 
 logger = get_logger(__name__)
@@ -47,26 +47,26 @@ CARD_NEXT_STEP = (
 
 
 async def create_card(
-    session: Session, tool_name: str, args: dict, prepared: dict
+    turn: Turn, tool_name: str, args: dict, prepared: dict
 ) -> dict:
     """Store a prepared action as the session's card if the policy allows it.
 
     Return what the model reads: the card, or the denial.
     """
     card = cards.build_new_card(
-        session_id=session.session_id,
-        sub=session.user.sub,
+        session_id=turn.session.session_id,
+        sub=turn.session.user.sub,
         action=prepared["action"],
         details=prepared["details"],
         view=prepared["view"],
     )
     # The PDP decides whether this card may exist at all.
-    decision = await pep_of(session).prepare(card, guard_ok=session.guard_ok)
+    decision = await turn.session.pep.prepare(card, guard_ok=turn.guard_ok)
     if not decision.allowed:
         # Nothing is stored, so the session's previous pending card stays
         # live.
-        return deny_tool_call(session, tool_name, args, decision.reason)
-    cards.store_card(card, trace_id=session.trace_id)
+        return deny_tool_call(turn, tool_name, args, decision.reason)
+    cards.store_card(card, trace_id=turn.trace_id)
     logger.info("card_created", action=card.action, pending_id=card.pending_id)
     return {"card_created": True, "card": card.view, "next": CARD_NEXT_STEP}
 
@@ -103,7 +103,7 @@ def remove_free_text_arguments(args: dict) -> dict:
 
 
 def record_tool_entry(
-    session: Session,
+    turn: Turn,
     tool_name: str,
     args: dict,
     outcome: AuditOutcome,
@@ -112,30 +112,26 @@ def record_tool_entry(
 ) -> None:
     """Add a model's tool call to the audit journal."""
     audit.append(
-        session.user.sub,
+        turn.session.user.sub,
         name_audited_action(tool_name),
         outcome,
-        trace_id=session.trace_id,
-        session_id=session.session_id,
+        trace_id=turn.trace_id,
+        session_id=turn.session.session_id,
         args=remove_free_text_arguments(args),
         detail=detail,
     )
 
 
-def deny_tool_call(
-    session: Session, tool_name: str, args: dict, reason: str
-) -> dict:
+def deny_tool_call(turn: Turn, tool_name: str, args: dict, reason: str) -> dict:
     """Record a refused tool call and return the output for it."""
     logger.warning("tool_call_denied", tool_name=tool_name, reason=reason)
     # The arguments keep any identity key: it shows what was attempted.
-    record_tool_entry(
-        session, tool_name, args, AuditOutcome.DENIED, detail=reason
-    )
+    record_tool_entry(turn, tool_name, args, AuditOutcome.DENIED, detail=reason)
     return {"error": DENIED_ERROR, "reason": reason, "retryable": False}
 
 
 async def call_mcp_tool(
-    session: Session, tool_name: str, input_json: str
+    turn: Turn, tool_name: str, input_json: str
 ) -> tuple[dict, dict]:
     """Call an MCP tool for a model; return its arguments and its output."""
     # Parse the arguments the model wrote.
@@ -155,15 +151,15 @@ async def call_mcp_tool(
         }
     # The call check: the call must be one the session may make, and must not name
     # a subscriber. A denied call never reaches the server.
-    decision = permissions.admit(session.allowlist, tool_name, args)
+    decision = permissions.admit(turn.session.allowlist, tool_name, args)
     if not decision.allowed:
-        return args, deny_tool_call(session, tool_name, args, decision.reason)
-    session.record_tool_use(tool_name)
+        return args, deny_tool_call(turn, tool_name, args, decision.reason)
+    turn.record_tool_use(tool_name)
     # Call the MCP server.
     try:
-        result = await session.mcp.call(
+        result = await turn.session.mcp.call(
             # The key of the server that hosts the tool, e.g. "crm".
-            session.mcp.resource_of(tool_name),
+            turn.session.mcp.resource_of(tool_name),
             tool_name,
             args,
         )
@@ -184,7 +180,7 @@ async def call_mcp_tool(
             and error.code == McpErrorCode.ACTION_REFUSED
         ):
             record_tool_entry(
-                session,
+                turn,
                 tool_name,
                 args,
                 AuditOutcome.REJECTED_BY_CONTRACT,
@@ -196,11 +192,11 @@ async def call_mcp_tool(
     # A prepared action becomes a confirmation card, if the policy allows it.
     if tool_name in PREPARE_TOOL_NAMES and result.get("ok"):
         # The card, not the model, carries the change to the subscriber.
-        return args, await create_card(session, tool_name, args, result)
+        return args, await create_card(turn, tool_name, args, result)
     # A ticket hands the request to an operator: the journal keeps it.
     if tool_name == ToolName.CREATE_TICKET and result.get("ticket_id"):
         record_tool_entry(
-            session,
+            turn,
             tool_name,
             args,
             AuditOutcome.ESCALATED,
@@ -209,7 +205,7 @@ async def call_mcp_tool(
     return args, result
 
 
-def build_agent_tool(session: Session, tool_name: str) -> FunctionTool:
+def build_agent_tool(turn: Turn, tool_name: str) -> FunctionTool:
     """Return the agent tool that calls one of the session's MCP tools."""
 
     # The agent calls this instead of the MCP tool. Whatever happens, it
@@ -217,10 +213,10 @@ def build_agent_tool(session: Session, tool_name: str) -> FunctionTool:
     async def invoke(ctx: RunContextWrapper, input_json: str) -> str:
         started_at = time.perf_counter()
         model_args, tool_output = await call_mcp_tool(
-            session, tool_name, input_json
+            turn, tool_name, input_json
         )
         telemetry.record_tool_call(
-            session.trace_id,
+            turn.trace_id,
             tool_name,
             # The ticket's note retells the subscriber; the ticket keeps it.
             remove_free_text_arguments(model_args),
@@ -240,25 +236,23 @@ def build_agent_tool(session: Session, tool_name: str) -> FunctionTool:
 
     return FunctionTool(
         name=tool_name,
-        description=session.mcp.tool_description(tool_name),
+        description=turn.session.mcp.tool_description(tool_name),
         # The JSON schema of the tool's arguments, as its MCP server lists it.
-        params_json_schema=session.mcp.tool_schema(tool_name),
+        params_json_schema=turn.session.mcp.tool_schema(tool_name),
         on_invoke_tool=invoke,
     )
 
 
-def build_agent_tools(
-    session: Session, tool_names: list[str]
-) -> list[FunctionTool]:
+def build_agent_tools(turn: Turn, tool_names: list[str]) -> list[FunctionTool]:
     """Return agent tools for the named tools the session has and may call."""
     # The names come from an agent's spec. A tool this session's MCP servers
     # don't offer is skipped, and so is one its allowlist hides (the tool filter):
     # the model sees only the tools it may really call.
-    offered_tool_names = set(session.mcp.tool_names())
+    offered_tool_names = set(turn.session.mcp.tool_names())
     return [
-        build_agent_tool(session, tool_name)
+        build_agent_tool(turn, tool_name)
         for tool_name in permissions.visible_tools(
-            session.allowlist, tool_names
+            turn.session.allowlist, tool_names
         )
         if tool_name in offered_tool_names
     ]
