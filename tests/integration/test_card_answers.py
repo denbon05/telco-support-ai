@@ -15,7 +15,7 @@ from api.repositories import audit, cards
 from api.repositories.audit import AuditOutcome
 from api.repositories.cards import Card, CardState
 from api.sessions import Session
-from api.turn import messages, orchestrator
+from api.turn import card_answers, journal, messages, results, run
 from api.turn.answers import CardAnswer
 from api.turn.permissions import Decision
 from core import config, db
@@ -54,7 +54,7 @@ UNAVAILABLE = Verdict(safe=True, category=None, available=False)
 
 def fetch_card_entries(card: Card) -> list[dict]:
     """Return the audit entries about the card, oldest first."""
-    return audit.find_card_entries(orchestrator.build_idempotency_key(card))
+    return audit.find_card_entries(journal.build_idempotency_key(card))
 
 
 def fetch_card_outcomes(card: Card) -> list[tuple[str, str | None]]:
@@ -78,7 +78,7 @@ def answer_message(session: Session, message: str) -> str | None:
     # lets code answer the message before any agent runs.
     latest_card = cards.find_latest_card(session.session_id)
     return asyncio.run(
-        orchestrator.apply_message_to_card(session, message, latest_card)
+        card_answers.apply_message_to_card(session, message, latest_card)
     )
 
 
@@ -96,7 +96,7 @@ def answer_card(
 ) -> str | None:
     """Return the reply to an answer given to a card by its id."""
     # The web chat's card buttons reach this through the decision endpoint.
-    return asyncio.run(orchestrator.decide_card(session, pending_id, answer))
+    return asyncio.run(card_answers.decide_card(session, pending_id, answer))
 
 
 def answer_in_a_turn(session: Session, message: str) -> str:
@@ -106,7 +106,7 @@ def answer_in_a_turn(session: Session, message: str) -> str:
     async def collect_event(event: dict) -> None:
         sent_events.append(event)
 
-    asyncio.run(orchestrator.run_turn(session, message, collect_event))
+    asyncio.run(run.run_turn(session, message, collect_event))
     [reply_text] = [
         event["text"] for event in sent_events if event["type"] == "reply"
     ]
@@ -533,7 +533,7 @@ def send_new_card_replies(session: Session, card: Card) -> list[dict]:
 
     # No other runs, so the editor isn't called.
     asyncio.run(
-        orchestrator.send_code_and_editor_replies(
+        results.send_code_and_editor_replies(
             session,
             "change my plan",
             worker_runs=[],

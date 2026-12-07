@@ -19,7 +19,7 @@ from api import sessions
 from api.adapters import llm_pool
 from api.repositories.cards import CardState
 from api.sessions import Session
-from api.turn import messages, orchestrator
+from api.turn import card_answers, messages, run
 from api.turn.answers import CardAnswer
 from core import config
 from core.logging import get_logger
@@ -85,7 +85,7 @@ async def drive_turn(
 ) -> None:
     """Run one turn. A failed turn is an event, the session keeps working."""
     try:
-        await orchestrator.run_turn(session, message, queue.put)
+        await run.run_turn(session, message, queue.put)
     except Exception as error:  # noqa: BLE001 -- any failure must end as an event
         await queue.put({"type": "error", "detail": messages.TURN_FAILED})
         # No exception text: a plan validation error quotes the model's output.
@@ -166,7 +166,7 @@ async def decide_card(
     session = sessions.get(request.session_id)
     answer = CardAnswer(request.answer)
     reply = (
-        await orchestrator.decide_card(session, pending_id, answer)
+        await card_answers.decide_card(session, pending_id, answer)
         if session is not None
         else None
     )
