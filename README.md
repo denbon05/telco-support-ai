@@ -104,8 +104,8 @@ Open http://127.0.0.1:8100 and pick a demo user:
   throwaway Postgres starts for the run. With colima, export
   `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` first.
   `make test-unit` and `make test-integration` run one folder.
-- `make smoke` runs checks that need no model, grouped by component:
-  `make smoke G=0` checks the stand.
+- `make e2e` runs the end-to-end tests on the running stack: start it with
+  `make up` first. They need no model, and CI doesn't run them.
 - `make scenarios` runs end-to-end dialogs from `data/dialogs/` on a live model
   and checks each turn's events and what it changed in the mocks; an attack or
   a refusal must change nothing. A full run writes

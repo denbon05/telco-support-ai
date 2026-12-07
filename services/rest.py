@@ -117,7 +117,7 @@ async def admin_billing_quota(request: Request) -> JSONResponse:
 
 
 async def admin_counts(request: Request) -> JSONResponse:
-    """GET /mock/admin/counts — размеры таблиц (smoke стенда)."""
+    """GET /mock/admin/counts — размеры таблиц моков."""
     return JSONResponse(store.counts())
 
 

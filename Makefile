@@ -1,9 +1,6 @@
 .PHONY: help install setup test test-unit test-integration lint typecheck \
 	format infra infra-stop migrate seed up down stand api actions pdp \
-	guardrail snapshot smoke scenarios compare-guardrail trace reset inspect-mcp
-
-# Smoke group to run: make smoke G=0. Without G, all groups.
-G ?=
+	guardrail snapshot e2e scenarios compare-guardrail trace reset inspect-mcp
 
 # DEBUG: shows model texts and tool outputs,
 # personal data included, so it is for development only.
@@ -27,7 +24,7 @@ help:
 	@echo "make test       - unit and integration tests (integration needs Docker)"
 	@echo "make test-unit  - unit tests only, no services"
 	@echo "make test-integration - tests on a real Postgres (needs Docker)"
-	@echo "make smoke      - checks by component on the running stack: make smoke G=0"
+	@echo "make e2e        - end-to-end tests on the running stack (make up), no model"
 	@echo "make scenarios  - dialog scenarios on a live LLM"
 	@echo "                  S=\"65 70\" runs only these; a full run writes docs/reports"
 	@echo "make compare-guardrail - guardrail rules and model on the same texts, report in docs/reports"
@@ -60,7 +57,7 @@ lint:
 
 typecheck:
 	uv run basedpyright app actions core services pdp guardrail \
-		kb scripts stand.py tests/unit tests/integration tests/smoke.py
+		kb scripts stand.py tests/unit tests/integration tests/e2e
 
 format:
 	uv run ruff check --fix-only $(F)
@@ -110,8 +107,9 @@ guardrail:
 snapshot:
 	uv run python -m kb.build_snapshot
 
-smoke:
-	uv run python -m tests.smoke $(G)
+# Needs the stack up (make up); the tests start no service themselves.
+e2e:
+	uv run pytest tests/e2e
 
 # The scenarios to run, by name prefix: make scenarios S="65 70". Without S,
 # all of them, and only then the report is rewritten.

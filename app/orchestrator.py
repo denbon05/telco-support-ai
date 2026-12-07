@@ -356,7 +356,7 @@ async def call_execute_action(
     return parse_execution_result(execution_answer)
 
 
-# POST-QA: rename to execute_confirmed_card. tests/smoke.py calls this name.
+# POST-QA: rename to execute_confirmed_card.
 async def execute_pending(session: Session, card: Card) -> str:
     """Execute a confirmed card at most once and return the reply."""
     idempotency_key = build_idempotency_key(card)

@@ -124,8 +124,8 @@ def store_card(card: Card, *, trace_id: str | None) -> None:
         conn.commit()
 
 
-# Only Hexlet's tests/smoke.py and our tests call this: the app stores a card
-# after the PDP allows it.
+# Only the integration tests call this: the app stores a card after the PDP
+# allows it.
 # POST-QA: remove; the callers use build_new_card and store_card.
 def create(session: Session, action: str, details: dict, view: dict) -> Card:
     """Store a new pending card for the session and return it."""

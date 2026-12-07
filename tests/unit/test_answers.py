@@ -14,8 +14,9 @@ from app.answers import CardAnswer, classify_card_answer
         # A cancel wins over a yes.
         ("да нет, не надо", CardAnswer.NO),
         ("позови оператора", CardAnswer.OPERATOR),
-        # «да» counts only as a whole word.
+        # «да» counts only as a whole word, not at the start or the end of one.
         ("покажи мои данные", CardAnswer.TOPIC),
+        ("когда спишут деньги", CardAnswer.TOPIC),
         # A yes word next to another request is no yes.
         ("давай лучше Игровой", CardAnswer.TOPIC),
         # A question is never an answer, whatever words it has.

@@ -79,7 +79,6 @@ class McpPool:
     # POST-QA: name these lookups as verbs and their argument `tool_name`:
     # tool_names → list_tool_names, resource_of → get_resource_key,
     # tool_schema → get_tool_schema, tool_description → get_tool_description.
-    # tests/smoke.py calls tool_names and tool_schema.
 
     # The names of every tool the connected servers offer, sorted.
     def tool_names(self) -> list[str]:
