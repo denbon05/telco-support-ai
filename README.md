@@ -5,7 +5,7 @@ agents. It answers subscribers' questions about their plan, charges and rules
 with links to the knowledge base, and changes a plan, service or contact only
 after the subscriber confirms a card that shows exactly what will change.
 
-[![hexlet-check](https://github.com/denbon05/telco-support-ai/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/denbon05/telco-support-ai/actions)
+[![ci](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml)
 
 > **Status:** accepted; being reworked into its final form (English
 > throughout, a layered layout). The stand, the checks, the agents, actions,
@@ -118,6 +118,6 @@ Open http://127.0.0.1:8100 and pick a demo user:
 ## Background
 
 Built as a project of the [Hexlet LLM developer program](https://ru.hexlet.io/programs/llm-developer).
-The stand comes from the course starter template; the `hexlet-check` workflow
-runs the course's automated checks on every push. The chat and the knowledge
+The stand comes from the course starter template. The project passed the
+course's automated checks and its mentor review. The chat and the knowledge
 base are in Russian for now; an English version is planned.

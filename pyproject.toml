@@ -40,6 +40,16 @@ guardrail-model = [
 package = false
 default-groups = ["dev", "guardrail-model"]
 
+# On Linux (CI) torch comes from PyTorch's CPU-only index: the default wheel
+# pulls in CUDA, gigabytes the guardrail never uses.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
 [tool.basedpyright]
 venvPath = "."
 venv = ".venv"
