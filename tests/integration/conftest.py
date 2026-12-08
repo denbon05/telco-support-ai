@@ -41,7 +41,7 @@ def empty_tables() -> None:
             db.execute(
                 """
                 truncate audit_log, llm_calls, tool_calls, policy_events,
-                    pending_cards, idempotency
+                    pending_cards, idempotency, kb_chunks
                 restart identity
                 """
             )
