@@ -11,15 +11,15 @@ from core import config
 ANNA_SUB = config.USERS["anna-client"].sub
 
 SUBSCRIBER = {
-    "tariff": "Basic",
+    "plan": "Basic",
     "phone": "+49 151 1111 2233",
     "email": "anna@example.com",
-    "services": [
-        {"service": "Music", "enabled": True, "price": 3},
-        {"service": "Roaming", "enabled": False, "price": 5},
+    "addons": [
+        {"addon": "Music", "enabled": True, "price": 3},
+        {"addon": "Roaming", "enabled": False, "price": 5},
     ],
 }
-TARIFF_CATALOG = [
+PLAN_CATALOG = [
     {"name": "Basic", "price": 15, "available": True},
     {"name": "Family", "price": 30, "available": True},
     {"name": "Economy", "price": 10, "available": True},
@@ -32,7 +32,7 @@ class StubRestMocks:
     def __init__(self) -> None:
         self.response_by_path = {
             "/mock/crm/subscriber": SUBSCRIBER,
-            "/mock/crm/tariffs": {"tariffs": TARIFF_CATALOG},
+            "/mock/crm/plans": {"plans": PLAN_CATALOG},
         }
         self.sent_bodies: list[tuple[str, dict]] = []
 
@@ -69,7 +69,7 @@ def refusal_code(prepare_call) -> ErrorCode:
 
 
 @pytest.mark.parametrize(
-    ("spoken_tariff", "expected_view"),
+    ("spoken_plan", "expected_view"),
     [
         (
             "family",
@@ -89,37 +89,37 @@ def refusal_code(prepare_call) -> ErrorCode:
         ),
     ],
 )
-def test_tariff_card_shows_both_prices_and_the_difference(
-    spoken_tariff, expected_view
+def test_plan_card_shows_both_prices_and_the_difference(
+    spoken_plan, expected_view
 ):
     """The difference carries its sign, so a cheaper plan reads as a minus."""
     prepared_action = asyncio.run(
-        service.prepare_tariff_change(ANNA_SUB, spoken_tariff)
+        service.prepare_plan_change(ANNA_SUB, spoken_plan)
     )
 
     assert prepared_action["ok"] is True
-    assert prepared_action["action"] == "tariff_change"
+    assert prepared_action["action"] == "plan_change"
     assert prepared_action["view"] == expected_view
 
 
-def test_tariff_card_executes_the_catalog_name():
+def test_plan_card_executes_the_catalog_name():
     """Execution gets the plan as the catalog spells it."""
     prepared_action = asyncio.run(
-        service.prepare_tariff_change(ANNA_SUB, "the «family» plan")
+        service.prepare_plan_change(ANNA_SUB, "the «family» plan")
     )
 
-    assert prepared_action["details"] == {"tariff": "Family"}
+    assert prepared_action["details"] == {"plan": "Family"}
 
 
-def test_current_tariff_is_refused():
+def test_current_plan_is_refused():
     """Switching to the plan the subscriber already has makes no card."""
-    code = refusal_code(service.prepare_tariff_change(ANNA_SUB, "basic"))
+    code = refusal_code(service.prepare_plan_change(ANNA_SUB, "basic"))
 
-    assert code == ErrorCode.SAME_TARIFF
+    assert code == ErrorCode.SAME_PLAN
 
 
 @pytest.mark.parametrize(
-    ("spoken_service", "should_enable", "expected_view"),
+    ("spoken_addon", "should_enable", "expected_view"),
     [
         (
             "roaming",
@@ -133,52 +133,52 @@ def test_current_tariff_is_refused():
         ),
     ],
 )
-def test_service_card_shows_the_state_before_and_after(
-    spoken_service, should_enable, expected_view
+def test_addon_card_shows_the_state_before_and_after(
+    spoken_addon, should_enable, expected_view
 ):
     """The card names the add-on, its price and both states."""
     prepared_action = asyncio.run(
-        service.prepare_toggle_service(ANNA_SUB, spoken_service, should_enable)
+        service.prepare_addon_toggle(ANNA_SUB, spoken_addon, should_enable)
     )
 
-    assert prepared_action["action"] == "service_toggle"
+    assert prepared_action["action"] == "addon_toggle"
     assert prepared_action["view"] == expected_view
 
 
 @pytest.mark.parametrize(
-    ("spoken_service", "should_enable", "expected_code"),
+    ("spoken_addon", "should_enable", "expected_code"),
     [
-        ("music", True, ErrorCode.SERVICE_ALREADY_ON),
-        ("roaming", False, ErrorCode.SERVICE_ALREADY_OFF),
+        ("music", True, ErrorCode.ADDON_ALREADY_ON),
+        ("roaming", False, ErrorCode.ADDON_ALREADY_OFF),
     ],
 )
-def test_service_already_in_the_wanted_state_is_refused(
-    spoken_service, should_enable, expected_code
+def test_addon_already_in_the_wanted_state_is_refused(
+    spoken_addon, should_enable, expected_code
 ):
     """There is nothing to confirm when the toggle changes nothing."""
     code = refusal_code(
-        service.prepare_toggle_service(ANNA_SUB, spoken_service, should_enable)
+        service.prepare_addon_toggle(ANNA_SUB, spoken_addon, should_enable)
     )
 
     assert code == expected_code
 
 
-def test_service_card_executes_the_catalog_name_and_the_new_state():
+def test_addon_card_executes_the_catalog_name_and_the_new_state():
     """Execution gets the add-on as the CRM spells it."""
     prepared_action = asyncio.run(
-        service.prepare_toggle_service(ANNA_SUB, "roaming add-on", True)
+        service.prepare_addon_toggle(ANNA_SUB, "roaming add-on", True)
     )
 
-    assert prepared_action["details"] == {"service": "Roaming", "enabled": True}
+    assert prepared_action["details"] == {"addon": "Roaming", "enabled": True}
 
 
-def test_service_the_subscriber_does_not_have_is_unknown():
+def test_addon_the_subscriber_does_not_have_is_unknown():
     """The subscriber's own add-on list is the catalog."""
     with pytest.raises(ActionError) as error_info:
-        asyncio.run(service.prepare_toggle_service(ANNA_SUB, "antivirus", True))
+        asyncio.run(service.prepare_addon_toggle(ANNA_SUB, "antivirus", True))
 
     error_data = error_info.value.to_mcp_data()
-    assert error_data["error"] == ErrorCode.UNKNOWN_SERVICE
+    assert error_data["error"] == ErrorCode.UNKNOWN_ADDON
     assert error_data["available"] == ["Music", "Roaming"]
 
 
@@ -232,45 +232,45 @@ def test_null_and_blank_mean_not_given(value, expected):
     assert service.nullify_blank(value) == expected
 
 
-def test_tariff_change_goes_to_billing_with_the_idempotency_key(
+def test_plan_change_goes_to_billing_with_the_idempotency_key(
     stub_rest_mocks,
 ):
     """Billing needs the key to refuse a second change itself."""
     asyncio.run(
         service.execute_action(
-            ANNA_SUB, "tariff_change", '{"tariff": "Family"}', "key_1"
+            ANNA_SUB, "plan_change", '{"plan": "Family"}', "key_1"
         )
     )
 
     assert stub_rest_mocks.sent_bodies == [
         (
-            "/mock/billing/tariff-change",
-            {"sub": ANNA_SUB, "tariff": "Family", "idempotency_key": "key_1"},
+            "/mock/billing/plan-change",
+            {"sub": ANNA_SUB, "plan": "Family", "idempotency_key": "key_1"},
         )
     ]
 
 
-def test_service_toggle_goes_to_the_crm(stub_rest_mocks):
+def test_addon_toggle_goes_to_the_crm(stub_rest_mocks):
     """The CRM gets the add-on and the state to set; both states come back."""
-    stub_rest_mocks.response_by_path["/mock/crm/toggle-service"] = {
+    stub_rest_mocks.response_by_path["/mock/crm/toggle-addon"] = {
         "outcome": "toggled",
-        "service": "Roaming",
+        "addon": "Roaming",
         "enabled": True,
     }
 
     execution_result = asyncio.run(
         service.execute_action(
             ANNA_SUB,
-            "service_toggle",
-            '{"service": "Roaming", "enabled": true}',
+            "addon_toggle",
+            '{"addon": "Roaming", "enabled": true}',
             "key_1",
         )
     )
 
     assert stub_rest_mocks.sent_bodies == [
         (
-            "/mock/crm/toggle-service",
-            {"sub": ANNA_SUB, "service": "Roaming", "enabled": True},
+            "/mock/crm/toggle-addon",
+            {"sub": ANNA_SUB, "addon": "Roaming", "enabled": True},
         )
     ]
     # Roaming was off in the CRM before the call.
@@ -310,8 +310,8 @@ def test_unknown_action_is_refused_with_the_known_ones(stub_rest_mocks):
     error_data = error_info.value.to_mcp_data()
     assert error_data["error"] == ErrorCode.UNKNOWN_ACTION
     assert error_data["available"] == [
-        "tariff_change",
-        "service_toggle",
+        "plan_change",
+        "addon_toggle",
         "contacts_update",
     ]
     assert stub_rest_mocks.sent_bodies == []
@@ -323,7 +323,7 @@ def test_details_that_are_not_a_json_object_are_refused(
 ):
     """Execution needs the card details as an object."""
     code = refusal_code(
-        service.execute_action(ANNA_SUB, "tariff_change", details_json, "key_1")
+        service.execute_action(ANNA_SUB, "plan_change", details_json, "key_1")
     )
 
     assert code == ErrorCode.BAD_DETAILS

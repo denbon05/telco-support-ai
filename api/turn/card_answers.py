@@ -34,8 +34,8 @@ logger = get_logger(__name__)
 
 # Ticket subjects the operator reads.
 TICKET_SUBJECTS: dict[str, str] = {
-    ActionKind.TARIFF_CHANGE: "Plan change",
-    ActionKind.SERVICE_TOGGLE: "Add-on on or off",
+    ActionKind.PLAN_CHANGE: "Plan change",
+    ActionKind.ADDON_TOGGLE: "Add-on on or off",
     ActionKind.CONTACTS_UPDATE: "Contact details change",
 }
 # The ticket note's line about the card's execution attempts.
@@ -53,10 +53,10 @@ EXECUTED_OUTCOMES = frozenset(
 # after the card was prepared.
 REFUSED_AT_EXECUTION_OUTCOMES = frozenset(
     {
-        Outcome.SAME_TARIFF,
-        Outcome.TARIFF_NOT_AVAILABLE,
-        Outcome.UNKNOWN_TARIFF,
-        Outcome.UNKNOWN_SERVICE,
+        Outcome.SAME_PLAN,
+        Outcome.PLAN_NOT_AVAILABLE,
+        Outcome.UNKNOWN_PLAN,
+        Outcome.UNKNOWN_ADDON,
         Outcome.NOT_FOUND,
     }
 )
@@ -65,7 +65,7 @@ TICKET_FAILED_DETAIL = "ticket_failed"
 # The reply to a "yes" the policy refused, by the refusal's reason. Any other
 # reason gets messages.OPERATION_DENIED.
 REFUSAL_REPLY_BY_REASON: dict[str, str] = {
-    PolicyReason.SESSION_LIMIT: messages.SESSION_TARIFF_LIMIT,
+    PolicyReason.SESSION_LIMIT: messages.SESSION_PLAN_CHANGE_LIMIT,
     PolicyReason.PDP_UNAVAILABLE: messages.CHANGE_UNAVAILABLE_RETRY,
     # The guardrail gave no verdict on this turn: a later "yes" may pass.
     PolicyReason.GUARD_NOT_OK: messages.CHANGE_UNAVAILABLE_RETRY,
@@ -139,8 +139,8 @@ async def execute_pending(turn: Turn, card: Card) -> str:
         audit_outcome, audit_detail = AuditOutcome.DUPLICATE_SUPPRESSED, None
     elif stored_result.result.get("outcome") == Outcome.DUPLICATE:
         # Our key was free, yet billing knew it. Billing stores the key in
-        # the transaction that changes the tariff, so McpPool must have
-        # retried a call whose response was lost: the tariff changed once,
+        # the transaction that changes the plan, so McpPool must have
+        # retried a call whose response was lost: the plan changed once,
         # during this "yes". Billing's answer carries the change.
         result = parse_execution_result(
             {**stored_result.result, "outcome": Outcome.EXECUTED}
@@ -162,7 +162,7 @@ async def execute_pending(turn: Turn, card: Card) -> str:
         detail=audit_detail,
     )
     # The card is confirmed only once the account has the change. After a
-    # refusal (daily limit, a tariff closed meanwhile) or an unknown outcome
+    # refusal (daily limit, a plan closed meanwhile) or an unknown outcome
     # it stays pending: while it lives, the subscriber may answer it again or
     # hand it to an operator with its details.
     if result["outcome"] in idempotency.ACCOUNT_CHANGED_OUTCOMES:

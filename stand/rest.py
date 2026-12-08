@@ -31,16 +31,16 @@ async def crm_subscriber(request: Request) -> JSONResponse:
             "name": record["name"],
             "phone": record["phone"],
             "email": record["email"],
-            "tariff": record["tariff"],
+            "plan": record["plan"],
             "balance": float(record["balance"]),
-            "services": await store.subscriber_services(sub),
+            "addons": await store.subscriber_addons(sub),
         }
     )
 
 
-async def crm_tariffs(request: Request) -> JSONResponse:
-    """GET /mock/crm/tariffs — каталог тарифов."""
-    return JSONResponse({"tariffs": await store.tariffs()})
+async def crm_plans(request: Request) -> JSONResponse:
+    """GET /mock/crm/plans — каталог тарифов."""
+    return JSONResponse({"plans": await store.plans()})
 
 
 async def crm_contacts(request: Request) -> JSONResponse:
@@ -52,12 +52,12 @@ async def crm_contacts(request: Request) -> JSONResponse:
     return JSONResponse(result)
 
 
-async def crm_toggle_service(request: Request) -> JSONResponse:
-    """POST /mock/crm/toggle-service {"sub", "service", "enabled"} — услуга вкл/выкл."""
+async def crm_toggle_addon(request: Request) -> JSONResponse:
+    """POST /mock/crm/toggle-addon {"sub", "addon", "enabled"} — услуга вкл/выкл."""
     body = await request.json()
-    result = await store.toggle_service(
+    result = await store.toggle_addon(
         body.get("sub", ""),
-        body.get("service", ""),
+        body.get("addon", ""),
         bool(body.get("enabled", True)),
     )
     return JSONResponse(result)
@@ -71,16 +71,16 @@ async def billing_charges(request: Request) -> JSONResponse:
     )
 
 
-async def billing_tariff_change(request: Request) -> JSONResponse:
-    """POST /mock/billing/tariff-change {"sub", "tariff", "idempotency_key"}.
+async def billing_plan_change(request: Request) -> JSONResponse:
+    """POST /mock/billing/plan-change {"sub", "plan", "idempotency_key"}.
 
     Идемпотентность и дневной лимит — на стороне бизнес-системы: даже
     скомпрометированный вызывающий не обойдёт их оркестратором.
     """
     body = await request.json()
-    result = await store.apply_tariff_change(
+    result = await store.apply_plan_change(
         sub=body.get("sub", ""),
-        new_tariff=body.get("tariff", ""),
+        new_plan=body.get("plan", ""),
         idempotency_key=body.get("idempotency_key", ""),
     )
     return JSONResponse(result)
@@ -126,13 +126,13 @@ async def admin_counts(request: Request) -> JSONResponse:
 def mock_routes() -> list[Route]:
     return [
         Route("/mock/crm/subscriber", crm_subscriber, methods=["GET"]),
-        Route("/mock/crm/tariffs", crm_tariffs, methods=["GET"]),
+        Route("/mock/crm/plans", crm_plans, methods=["GET"]),
         Route("/mock/crm/contacts", crm_contacts, methods=["POST"]),
-        Route("/mock/crm/toggle-service", crm_toggle_service, methods=["POST"]),
+        Route("/mock/crm/toggle-addon", crm_toggle_addon, methods=["POST"]),
         Route("/mock/billing/charges", billing_charges, methods=["GET"]),
         Route(
-            "/mock/billing/tariff-change",
-            billing_tariff_change,
+            "/mock/billing/plan-change",
+            billing_plan_change,
             methods=["POST"],
         ),
         Route("/mock/tickets", tickets_list, methods=["GET"]),

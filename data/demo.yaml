@@ -1,7 +1,7 @@
 # The carrier's demo data: `make seed` loads it into Postgres (stand/seed.py).
 # Prices, balances and charges are in EUR (core.config.CURRENCY).
 
-tariffs:
+plans:
   - name: Basic
     price: 15
     data_gb: 15
@@ -24,7 +24,7 @@ tariffs:
     available: false
 
 # The add-ons a number can have (the catalog)
-service_catalog:
+addon_catalog:
   - name: Music
     price: 3
   - name: Roaming
@@ -38,9 +38,9 @@ subscribers:
     name: Anna
     phone: "+49 151 1111 2233"
     email: anna@example.com
-    tariff: Basic
+    plan: Basic
     balance: 40
-    services:
+    addons:
       - { name: Music, enabled: true }
       - { name: Roaming, enabled: false }
   - login: ben-readonly
@@ -48,9 +48,9 @@ subscribers:
     name: Ben
     phone: "+49 151 4444 5566"
     email: ben@example.com
-    tariff: Gaming
+    plan: Gaming
     balance: 10
-    services:
+    addons:
       - { name: Antivirus, enabled: true }
 
 charges:
@@ -61,4 +61,4 @@ charges:
 
 # The billing system's own daily limit of plan changes (repeats the policy's,
 # in case the caller is compromised)
-DAILY_TARIFF_CHANGE_LIMIT: 3
+DAILY_PLAN_CHANGE_LIMIT: 3

@@ -8,7 +8,7 @@ from api.repositories import audit, telemetry
 from api.turn import journal
 from core.logging import make_trace_id
 from pdp.service import _audit as record_policy_decision
-from tests.integration.card_setup import store_tariff_card
+from tests.integration.card_setup import store_plan_card
 from tests.integration.pool import await_with_pool
 from tests.integration.stub_mcp import StubMcpPool, make_turn
 
@@ -21,7 +21,7 @@ def test_trace_lists_a_turns_records_in_time_order():
     # A card created in an earlier turn, the one of card_turn: its row
     # keeps that turn's trace id. Only the trace id matters here.
     card_turn = make_turn(StubMcpPool({}))
-    card = store_tariff_card(card_turn)
+    card = store_plan_card(card_turn)
     # The turn under test.
     trace_id = make_trace_id()
 
@@ -39,15 +39,13 @@ def test_trace_lists_a_turns_records_in_time_order():
             cost_usd=0.0526,
             latency_ms=1820,
         )
-        await telemetry.record_tool_call(
-            trace_id, "get_my_tariff", {}, "ok", 95
-        )
+        await telemetry.record_tool_call(trace_id, "get_my_plan", {}, "ok", 95)
         await record_policy_decision(
             "sess_1a2b3c4d", SUBSCRIBER_ID, "Execute", "Allow", "", trace_id
         )
         await audit.append(
             SUBSCRIBER_ID,
-            "tariff_change",
+            "plan_change",
             "executed",
             trace_id=trace_id,
             idempotency_key=journal.build_idempotency_key(card),
@@ -99,13 +97,13 @@ def test_trace_lists_a_turns_records_in_time_order():
 def test_card_history_holds_every_answer_turn_whole():
     """A double "yes": the first answer's trace shows the second one's rows."""
     card_turn = make_turn(StubMcpPool({}))
-    card = store_tariff_card(card_turn)
+    card = store_plan_card(card_turn)
     key = journal.build_idempotency_key(card)
     first_answer, second_answer = make_trace_id(), make_trace_id()
 
     async def record_the_turns() -> None:
         await telemetry.record_tool_call(
-            card_turn.trace_id, "prepare_tariff_change", {}, "card_created", 80
+            card_turn.trace_id, "prepare_plan_change", {}, "card_created", 80
         )
         # Each answer turn: the PDP's decision, then the audit entry.
         for answer_trace_id, outcome in [
@@ -122,7 +120,7 @@ def test_card_history_holds_every_answer_turn_whole():
             )
             await audit.append(
                 SUBSCRIBER_ID,
-                "tariff_change",
+                "plan_change",
                 outcome,
                 trace_id=answer_trace_id,
                 idempotency_key=key,
@@ -149,7 +147,7 @@ def test_unknown_outcome_is_refused():
     with pytest.raises(ValueError):
         asyncio.run(
             await_with_pool(
-                audit.append(SUBSCRIBER_ID, "tariff_change", "approved")
+                audit.append(SUBSCRIBER_ID, "plan_change", "approved")
             )
         )
 

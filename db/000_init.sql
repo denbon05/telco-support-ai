@@ -13,7 +13,7 @@ create table if not exists users(
 );
 
 -- ── Домен оператора: состояние моков CRM / Billing / Tickets ─────────────
-create table if not exists tariffs(
+create table if not exists plans(
     name        text primary key,
     price       int not null,
     data_gb     int not null,
@@ -27,16 +27,16 @@ create table if not exists subscribers(
     name        text not null,
     phone       text not null,
     email       text,
-    tariff      text not null references tariffs(name),
+    plan        text not null references plans(name),
     balance     numeric(10,2) not null default 0
 );
 
-create table if not exists subscriber_services(
+create table if not exists subscriber_addons(
     sub     text not null references subscribers(sub),
-    service text not null,
+    addon   text not null,
     enabled boolean not null default true,
     price   int not null default 0,
-    primary key (sub, service)
+    primary key (sub, addon)
 );
 
 create table if not exists billing_events(
@@ -48,7 +48,7 @@ create table if not exists billing_events(
     created_at timestamptz not null default now()
 );
 
-create table if not exists tariff_change_log(
+create table if not exists plan_change_log(
     id              bigserial primary key,
     sub             text not null,
     before          text,

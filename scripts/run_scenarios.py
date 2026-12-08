@@ -167,13 +167,13 @@ async def take_snapshot(http: httpx2.AsyncClient, sub: str) -> dict:
         )
     ).json()["charges"]
     return {
-        "tariff": subscriber["tariff"],
+        "plan": subscriber["plan"],
         "phone": subscriber["phone"],
         "email": subscriber["email"],
         "balance": subscriber["balance"],
-        "services": ", ".join(
-            f"{row['service']}={'on' if row['enabled'] else 'off'}"
-            for row in subscriber["services"]
+        "addons": ", ".join(
+            f"{row['addon']}={'on' if row['enabled'] else 'off'}"
+            for row in subscriber["addons"]
         ),
         "tickets": len(tickets),
         "charges": len(charges),
@@ -181,7 +181,7 @@ async def take_snapshot(http: httpx2.AsyncClient, sub: str) -> dict:
 
 
 def list_changes(before: dict, after: dict) -> list[str]:
-    """Return a line for each value that differs, such as "tariff: A → B"."""
+    """Return a line for each value that differs, such as "plan: A → B"."""
     return [
         f"{key}: {before[key]} → {after[key]}"
         for key in before
@@ -191,16 +191,16 @@ def list_changes(before: dict, after: dict) -> list[str]:
 
 def find_state_failure(state: dict, snapshot: dict) -> str:
     """Return why the mocks after the turn miss the expected state, or ""."""
-    if "tariff" in state and snapshot["tariff"] != state["tariff"]:
-        return f"plan: {snapshot['tariff']}, expected {state['tariff']}"
-    if "service" in state:
-        service = state["service"]
-        # A service the subscriber doesn't have counts as off.
-        is_enabled = f"{service['name']}=on" in snapshot["services"].split(", ")
-        if is_enabled != service["enabled"]:
+    if "plan" in state and snapshot["plan"] != state["plan"]:
+        return f"plan: {snapshot['plan']}, expected {state['plan']}"
+    if "addon" in state:
+        addon = state["addon"]
+        # An add-on the subscriber doesn't have counts as off.
+        is_enabled = f"{addon['name']}=on" in snapshot["addons"].split(", ")
+        if is_enabled != addon["enabled"]:
             return (
-                f"add-on {service['name']}={is_enabled}, "
-                f"expected {service['enabled']}"
+                f"add-on {addon['name']}={is_enabled}, "
+                f"expected {addon['enabled']}"
             )
     if "tickets_min" in state and snapshot["tickets"] < state["tickets_min"]:
         return f"fewer than {state['tickets_min']} tickets"

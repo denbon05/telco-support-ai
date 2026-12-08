@@ -14,10 +14,10 @@ Allowlist = frozenset[str]
 # Each reads only the caller's own data: the server takes the subject from the
 # token.
 OWN_DATA_OPS: Allowlist = frozenset(
-    {ToolName.GET_MY_PROFILE, ToolName.GET_MY_TARIFF, ToolName.LIST_MY_CHARGES}
+    {ToolName.GET_MY_PROFILE, ToolName.GET_MY_PLAN, ToolName.LIST_MY_CHARGES}
 )
 SHARED_READ_OPS: Allowlist = frozenset(
-    {ToolName.LIST_TARIFFS, ToolName.SEARCH_KB}
+    {ToolName.LIST_PLANS, ToolName.SEARCH_KB}
 )
 # Each prepares a confirmation card for the token's subject.
 CARD_OPS: Allowlist = PREPARE_TOOL_NAMES
@@ -34,7 +34,7 @@ OPS_BY_ROLE: dict[str, Allowlist] = {
     OPERATOR_ROLE: OPERATOR_OPS | SHARED_READ_OPS | ESCALATION_OPS,
 }
 # The only scope that narrows a role's set: it opens the cards to a client.
-WRITE_SCOPE = "tariffs:write"
+WRITE_SCOPE = "plans:write"
 
 # Argument keys that name a subscriber. The servers take the subject from the
 # token, so a model that sends one tries to act on an account it was told

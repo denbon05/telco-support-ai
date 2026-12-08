@@ -34,10 +34,10 @@ async def seed() -> dict:
         # are emptied too, so a reset brings back the initial demo.
         for table in (
             "billing_events",
-            "tariff_change_log",
-            "subscriber_services",
+            "plan_change_log",
+            "subscriber_addons",
             "subscribers",
-            "tariffs",
+            "plans",
             "tickets",
             "kb_chunks",
             "idempotency",
@@ -46,16 +46,16 @@ async def seed() -> dict:
         ):
             await cursor.execute(f"delete from {table}")
 
-        for tariff in demo["tariffs"]:
+        for plan in demo["plans"]:
             await cursor.execute(
-                "insert into tariffs(name, price, data_gb, description, available)"
+                "insert into plans(name, price, data_gb, description, available)"
                 " values (%s, %s, %s, %s, %s)",
                 (
-                    tariff["name"],
-                    tariff["price"],
-                    tariff["data_gb"],
-                    tariff["description"],
-                    tariff["available"],
+                    plan["name"],
+                    plan["price"],
+                    plan["data_gb"],
+                    plan["description"],
+                    plan["available"],
                 ),
             )
 
@@ -77,7 +77,7 @@ async def seed() -> dict:
             )
         for subscriber in demo["subscribers"]:
             await cursor.execute(
-                "insert into subscribers(sub, login, name, phone, email, tariff, balance)"
+                "insert into subscribers(sub, login, name, phone, email, plan, balance)"
                 " values (%s, %s, %s, %s, %s, %s, %s)",
                 (
                     subscriber["sub"],
@@ -85,24 +85,24 @@ async def seed() -> dict:
                     subscriber["name"],
                     subscriber["phone"],
                     subscriber.get("email"),
-                    subscriber["tariff"],
+                    subscriber["plan"],
                     subscriber["balance"],
                 ),
             )
             login_by_sub[subscriber["sub"]] = subscriber["login"]
-            for svc in subscriber.get("services", []):
+            for addon in subscriber.get("addons", []):
                 price = next(
                     (
                         catalog_item["price"]
-                        for catalog_item in demo["service_catalog"]
-                        if catalog_item["name"] == svc["name"]
+                        for catalog_item in demo["addon_catalog"]
+                        if catalog_item["name"] == addon["name"]
                     ),
                     0,
                 )
                 await cursor.execute(
-                    "insert into subscriber_services(sub, service, enabled, price)"
+                    "insert into subscriber_addons(sub, addon, enabled, price)"
                     " values (%s, %s, %s, %s)",
-                    (subscriber["sub"], svc["name"], svc["enabled"], price),
+                    (subscriber["sub"], addon["name"], addon["enabled"], price),
                 )
 
         for charge in demo["charges"]:
@@ -133,7 +133,7 @@ async def seed() -> dict:
 
     return {
         "users": len(demo["subscribers"]),
-        "tariffs": len(demo["tariffs"]),
+        "plans": len(demo["plans"]),
         "kb_chunks": len(articles),
     }
 

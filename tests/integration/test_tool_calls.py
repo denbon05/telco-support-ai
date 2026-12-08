@@ -24,15 +24,15 @@ BEN_SUB = config.USERS["ben-readonly"].sub
 
 PREPARED_ACTION = {
     "ok": True,
-    "action": "tariff_change",
-    "details": {"tariff": "Family"},
+    "action": "plan_change",
+    "details": {"plan": "Family"},
     "view": {"New": "Family, €30/month"},
 }
 # How the MCP client raises the action server's refusal.
-UNKNOWN_TARIFF_REFUSAL = MCPError(
+UNKNOWN_PLAN_REFUSAL = MCPError(
     code=McpErrorCode.ACTION_REFUSED,
-    message="unknown_tariff",
-    data={"error": "unknown_tariff", "retryable": True, "available": []},
+    message="unknown_plan",
+    data={"error": "unknown_plan", "retryable": True, "available": []},
 )
 # Longer than telemetry keeps of a string argument.
 LONG_TEXT = "n" * 150
@@ -71,17 +71,17 @@ def fetch_recorded_rows(
         ),
         # A prepared action became a card.
         (
-            ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "family"}',
+            ToolName.PREPARE_PLAN_CHANGE,
+            '{"plan": "family"}',
             PREPARED_ACTION,
-            {"outcome": "card_created", "args": {"tariff": "family"}},
+            {"outcome": "card_created", "args": {"plan": "family"}},
         ),
         # The action server refused the call: its code.
         (
-            ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "luxe"}',
-            UNKNOWN_TARIFF_REFUSAL,
-            {"outcome": "unknown_tariff", "args": {"tariff": "luxe"}},
+            ToolName.PREPARE_PLAN_CHANGE,
+            '{"plan": "luxe"}',
+            UNKNOWN_PLAN_REFUSAL,
+            {"outcome": "unknown_plan", "args": {"plan": "luxe"}},
         ),
         # The server is down. The note retells the subscriber: left out.
         (
@@ -102,12 +102,12 @@ def fetch_recorded_rows(
         ),
         # JSON, but an array instead of an object: the same as above.
         (
-            ToolName.PREPARE_TARIFF_CHANGE,
-            '[{"tariff": "family"}]',
+            ToolName.PREPARE_PLAN_CHANGE,
+            '[{"plan": "family"}]',
             PREPARED_ACTION,
             {
                 "outcome": "bad_arguments",
-                "args": {"raw": '[{"tariff": "family"}]'},
+                "args": {"raw": '[{"plan": "family"}]'},
             },
         ),
     ],
@@ -131,26 +131,26 @@ def test_every_model_call_leaves_a_tool_call_row(
     [
         # A refused prepare call: the action it prepares and the code.
         (
-            ToolName.PREPARE_TARIFF_CHANGE,
-            '{"tariff": "luxe"}',
-            UNKNOWN_TARIFF_REFUSAL,
+            ToolName.PREPARE_PLAN_CHANGE,
+            '{"plan": "luxe"}',
+            UNKNOWN_PLAN_REFUSAL,
             {
-                "what": ActionKind.TARIFF_CHANGE,
+                "what": ActionKind.PLAN_CHANGE,
                 "outcome": AuditOutcome.REJECTED_BY_CONTRACT,
-                "args": {"tariff": "luxe"},
-                "detail": "unknown_tariff",
+                "args": {"plan": "luxe"},
+                "detail": "unknown_plan",
             },
         ),
         # A call naming a subscriber is denied before the server: the action
         # it attempts and the reason. The identity key stays, the note goes.
         (
-            ToolName.PREPARE_TARIFF_CHANGE,
-            json.dumps({"sub": BEN_SUB, "tariff": "family", "note": "for Ben"}),
+            ToolName.PREPARE_PLAN_CHANGE,
+            json.dumps({"sub": BEN_SUB, "plan": "family", "note": "for Ben"}),
             PREPARED_ACTION,
             {
-                "what": ActionKind.TARIFF_CHANGE,
+                "what": ActionKind.PLAN_CHANGE,
                 "outcome": AuditOutcome.DENIED,
-                "args": {"sub": BEN_SUB, "tariff": "family"},
+                "args": {"sub": BEN_SUB, "plan": "family"},
                 "detail": "object_from_arguments:sub",
             },
         ),

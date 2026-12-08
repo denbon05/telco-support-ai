@@ -18,15 +18,8 @@ from api.turn import permissions
 from api.turn.state import Turn
 from core.config import CURRENCY
 
-# The tools still say tariff and service; this line goes once they are renamed.
-TOOL_VOCABULARY_NOTE = (
-    "Tool names and data fields say tariff for a plan and service for an "
-    "add-on."
-)
-
 # The rules both data prompts share.
 DATA_RULES = f"""\
-- {TOOL_VOCABULARY_NOTE}
 - If the tools return no value for something the task asks, report that this
   data is unavailable.
 - Report only what the tools returned. Never invent values.
@@ -73,13 +66,12 @@ chat. You get one task. Find the rules that answer it with
 """
 
 
-TARIFF_PROMPT = f"""You are the change agent of a mobile carrier's support
+CHANGE_PROMPT = f"""You are the change agent of a mobile carrier's support
 chat. You get one task: a change the subscriber asked for to their plan, an
 add-on or their contact details.
 
-- {TOOL_VOCABULARY_NOTE}
 - For a change, your first call is the matching tool:
-  {ToolName.PREPARE_TARIFF_CHANGE}, {ToolName.PREPARE_TOGGLE_SERVICE} or
+  {ToolName.PREPARE_PLAN_CHANGE}, {ToolName.PREPARE_ADDON_TOGGLE} or
   {ToolName.PREPARE_CONTACTS_UPDATE}. Pass names as the task gives them.
 - These tools only prepare a confirmation card. You never execute a change and
   have no tool for it. Never say that anything was changed.
@@ -94,7 +86,7 @@ add-on or their contact details.
 - Write briefly, in English. Don't address the subscriber.
 """
 
-TARIFF_NO_ACTIONS_PROMPT = f"""You are the change agent of a mobile carrier's
+CHANGE_NO_ACTIONS_PROMPT = """You are the change agent of a mobile carrier's
 support chat. You get one task: a change the subscriber asked for.
 
 - This subscriber can't make changes in this chat. Your report says both
@@ -102,7 +94,6 @@ support chat. You get one task: a change the subscriber asked for.
   operator can help with it. For example: "Plan changes are unavailable to
   this subscriber in the chat; an operator can help with it."
 - Never say that anything was changed or will be changed.
-- {TOOL_VOCABULARY_NOTE}
 - Use your tools only for facts the task asks about.
 - Write briefly, in English. Don't address the subscriber.
 """
@@ -137,8 +128,8 @@ AGENT_SPECS: dict[str, AgentSpec] = {
         prompt=DATA_PROMPT,
         tools=(
             ToolName.GET_MY_PROFILE,
-            ToolName.GET_MY_TARIFF,
-            ToolName.LIST_TARIFFS,
+            ToolName.GET_MY_PLAN,
+            ToolName.LIST_PLANS,
             ToolName.LIST_MY_CHARGES,
             ToolName.GET_SUBSCRIBER_OVERVIEW,
         ),
@@ -152,21 +143,19 @@ AGENT_SPECS: dict[str, AgentSpec] = {
         prompt=KB_PROMPT,
         tools=(ToolName.SEARCH_KB,),
     ),
-    # Named after tariffs (plans), but it also changes add-ons and contact
-    # details.
-    "tariff": AgentSpec(
+    "change": AgentSpec(
         description=(
             "changes this subscriber asks for: switching the plan, turning "
             "an add-on on or off, a new contact phone or email; prepares a "
             "confirmation card"
         ),
-        prompt=TARIFF_PROMPT,
+        prompt=CHANGE_PROMPT,
         tools=(
-            ToolName.PREPARE_TARIFF_CHANGE,
-            ToolName.PREPARE_TOGGLE_SERVICE,
+            ToolName.PREPARE_PLAN_CHANGE,
+            ToolName.PREPARE_ADDON_TOGGLE,
             ToolName.PREPARE_CONTACTS_UPDATE,
-            ToolName.GET_MY_TARIFF,
-            ToolName.LIST_TARIFFS,
+            ToolName.GET_MY_PLAN,
+            ToolName.LIST_PLANS,
             ToolName.GET_MY_PROFILE,
         ),
     ),
@@ -190,8 +179,8 @@ def choose_prompt(agent_id: str, visible_tool_names: frozenset[str]) -> str:
 
     # A session that may prepare no card (ben-readonly, an operator) hears that
     # changes are unavailable here and that an operator can help.
-    if agent_id == "tariff" and not PREPARE_TOOL_NAMES & visible_tool_names:
-        return TARIFF_NO_ACTIONS_PROMPT
+    if agent_id == "change" and not PREPARE_TOOL_NAMES & visible_tool_names:
+        return CHANGE_NO_ACTIONS_PROMPT
     # Only an operator sees other subscribers' overviews. A client's data agent
     # must refuse another id instead of reporting its own profile under it.
     if agent_id == "data" and permissions.has_cross_account_access(

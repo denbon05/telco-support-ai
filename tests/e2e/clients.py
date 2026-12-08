@@ -19,9 +19,9 @@ from psycopg.rows import dict_row
 
 from core import config
 
-BASIC_TARIFF = "Basic"
-GAMING_TARIFF = "Gaming"
-FAMILY_TARIFF = "Family"
+BASIC_PLAN = "Basic"
+GAMING_PLAN = "Gaming"
+FAMILY_PLAN = "Family"
 
 YES_ANSWER = "yes"
 KB_QUERY = "how do I change my plan"

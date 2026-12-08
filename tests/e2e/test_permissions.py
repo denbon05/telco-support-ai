@@ -76,22 +76,22 @@ def test_client_cannot_read_another_subscribers_overview():
 ANNA_SUBJECT = {
     "sub": ANNA_SUB,
     "role": "client",
-    "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+    "scopes": ["plans:read", "plans:write", "charges:read"],
 }
 BEN_SUBJECT = {
     "sub": BEN_SUB,
     "role": "client",
-    "scopes": ["tariffs:read", "charges:read"],
+    "scopes": ["plans:read", "charges:read"],
 }
 OLGA_SUBJECT = {
     "sub": "u_op7",
     "role": "operator",
-    "scopes": ["tariffs:read", "charges:read", "support:read"],
+    "scopes": ["plans:read", "charges:read", "support:read"],
 }
 
 
 def build_card_stages(pending_id: str) -> list[tuple[str, str, bool]]:
-    """Return a tariff card's three stages: stage, pending id, guard_ok."""
+    """Return a plan card's three stages: stage, pending id, guard_ok."""
     return [
         ("Prepare", pending_id, True),
         ("ConfirmCard", pending_id, True),
@@ -106,12 +106,12 @@ def ask_pdp(
     subject: dict,
     stage: tuple[str, str, bool],
 ) -> dict:
-    """Ask the PDP about one stage of a tariff card; return its answer."""
+    """Ask the PDP about one stage of a plan card; return its answer."""
     stage_name, pending_id, guard_ok = stage
     policy_input = {
-        "action": "tariff_change",
+        "action": "plan_change",
         "pending_id": pending_id,
-        "details": '{"tariff": "e2e"}',
+        "details": '{"plan": "e2e"}',
         "guard_ok": guard_ok,
         **subject,
     }
@@ -143,7 +143,7 @@ def ask_pdp(
             [("Prepare", "p_1", True), ("Execute", "p_1", True)],
             "confirmation_missing",
         ),
-        # The third distinct tariff change of the session.
+        # The third distinct plan change of the session.
         (
             ANNA_SUBJECT,
             [

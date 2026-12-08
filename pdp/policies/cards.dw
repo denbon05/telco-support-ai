@@ -16,7 +16,7 @@
 permit (principal, action == Tel::Action::"Prepare", resource)
 when {
     context.input.role == "client"
-    && context.input.scopes.contains("tariffs:write")
+    && context.input.scopes.contains("plans:write")
     && !(context.input has user_id)
     && !(context.input has account)
     && !(context.input has subscriber)
@@ -67,16 +67,16 @@ when temporal {
         && deadline >= context.input.now
 };
 
-// 4. At most two tariff changes per session. count_distinct_within counts
+// 4. At most two plan changes per session. count_distinct_within counts
 // distinct values of `card`, the pending_id: a repeated "yes" or a retry of
 // one card takes one slot. The current request counts too, so the third
-// card is refused. The first condition keeps services and contacts out of
+// card is refused. The first condition keeps add-ons and contacts out of
 // the limit.
 forbid (principal, action == Tel::Action::"Execute", resource)
-when { context.input.action == "tariff_change" }
+when { context.input.action == "plan_change" }
 when temporal {
     count_distinct_within(card, 24h, Tel::Action::"Execute"::request{
-        input.action: "tariff_change",
+        input.action: "plan_change",
         input.pending_id: card
     }) > 2
 };

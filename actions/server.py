@@ -35,7 +35,7 @@ actions_server = make_mcp_server(
     "actions",
     resource=RESOURCES["actions"],
     instructions=(
-        "Changes to a subscriber's plan (tariff), add-ons (services) and "
+        "Changes to a subscriber's plan, add-ons and "
         "contacts. prepare_* tools only prepare a confirmation card; nothing "
         "changes until the subscriber confirms it."
     ),
@@ -71,17 +71,17 @@ def convert_refusals_to_mcp_errors() -> Iterator[None]:
     description=(
         "Prepare a confirmation card for switching the subscriber to another "
         "plan. Changes nothing: the subscriber must confirm the card. Pass "
-        "the plan name as the subscriber said it; on unknown_tariff the "
+        "the plan name as the subscriber said it; on unknown_plan the "
         "error lists the available plans."
     )
 )
-async def prepare_tariff_change(
-    tariff: Annotated[str, Field(description="Plan name, e.g. 'Family'.")],
+async def prepare_plan_change(
+    plan: Annotated[str, Field(description="Plan name, e.g. 'Family'.")],
 ) -> PreparedAction:
-    """Prepare a tariff change card."""
+    """Prepare a plan change card."""
     with convert_refusals_to_mcp_errors():
-        return await action_service.prepare_tariff_change(
-            read_token_subject(), tariff
+        return await action_service.prepare_plan_change(
+            read_token_subject(), plan
         )
 
 
@@ -89,19 +89,19 @@ async def prepare_tariff_change(
     description=(
         "Prepare a confirmation card for turning one of the subscriber's "
         "add-ons on or off. Changes nothing: the subscriber must confirm the "
-        "card. On unknown_service the error lists the subscriber's add-ons."
+        "card. On unknown_addon the error lists the subscriber's add-ons."
     )
 )
-async def prepare_toggle_service(
-    service: Annotated[str, Field(description="Add-on name, e.g. 'Music'.")],
+async def prepare_addon_toggle(
+    addon: Annotated[str, Field(description="Add-on name, e.g. 'Music'.")],
     enabled: Annotated[
         bool, Field(description="true to turn on, false to turn off.")
     ],
 ) -> PreparedAction:
-    """Prepare a service toggle card."""
+    """Prepare an add-on toggle card."""
     with convert_refusals_to_mcp_errors():
-        return await action_service.prepare_toggle_service(
-            read_token_subject(), service, enabled
+        return await action_service.prepare_addon_toggle(
+            read_token_subject(), addon, enabled
         )
 
 
@@ -148,7 +148,7 @@ async def prepare_contacts_update(
 async def execute_action(
     action: Annotated[
         str,
-        Field(description="tariff_change, service_toggle or contacts_update."),
+        Field(description="plan_change, addon_toggle or contacts_update."),
     ],
     details_json: Annotated[
         str, Field(description="The card's details as a JSON object.")

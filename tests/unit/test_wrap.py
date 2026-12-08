@@ -23,19 +23,19 @@ BEN_SUB = config.USERS["ben-readonly"].sub
 
 PREPARE_SCHEMA = {
     "type": "object",
-    "properties": {"tariff": {"type": "string"}},
-    "required": ["tariff"],
+    "properties": {"plan": {"type": "string"}},
+    "required": ["plan"],
 }
 READ_SCHEMA = {"type": "object", "properties": {}}
 PREPARED = {
     "ok": True,
-    "action": "tariff_change",
-    "details": {"tariff": "Family"},
+    "action": "plan_change",
+    "details": {"plan": "Family"},
     "view": {"New": "Family, €30/month"},
 }
 # What anna's models may call of the tools these tests use.
 ANNA_ALLOWLIST: Allowlist = frozenset(
-    {ToolName.PREPARE_TARIFF_CHANGE, ToolName.GET_MY_TARIFF}
+    {ToolName.PREPARE_PLAN_CHANGE, ToolName.GET_MY_PLAN}
 )
 
 
@@ -109,41 +109,41 @@ def test_agent_gets_only_offered_and_visible_tools():
     """A tool the allowlist hides or no server offers is left out."""
     mcp_pool = StubMcpPool(
         {
-            ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA,
-            ToolName.GET_MY_TARIFF: READ_SCHEMA,
+            ToolName.PREPARE_PLAN_CHANGE: PREPARE_SCHEMA,
+            ToolName.GET_MY_PLAN: READ_SCHEMA,
         },
         {},
     )
     # A session that may read but not prepare cards, like ben-readonly's.
     turn = make_turn(
         mcp_pool,
-        allowlist=frozenset({ToolName.GET_MY_TARIFF, ToolName.GET_MY_PROFILE}),
+        allowlist=frozenset({ToolName.GET_MY_PLAN, ToolName.GET_MY_PROFILE}),
     )
 
     agent_tools = wrap.build_agent_tools(
         turn,
         [
-            ToolName.PREPARE_TARIFF_CHANGE,
-            ToolName.GET_MY_TARIFF,
+            ToolName.PREPARE_PLAN_CHANGE,
+            ToolName.GET_MY_PLAN,
             # Allowed, but no server of the session offers it.
             ToolName.GET_MY_PROFILE,
         ],
     )
 
-    assert [tool.name for tool in agent_tools] == [ToolName.GET_MY_TARIFF]
+    assert [tool.name for tool in agent_tools] == [ToolName.GET_MY_PLAN]
 
 
 def test_denied_call_never_reaches_the_server():
     """A call naming a subscriber gets the denial instead of an answer."""
     mcp_pool = StubMcpPool(
-        {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
-        {ToolName.PREPARE_TARIFF_CHANGE: PREPARED},
+        {ToolName.PREPARE_PLAN_CHANGE: PREPARE_SCHEMA},
+        {ToolName.PREPARE_PLAN_CHANGE: PREPARED},
     )
     turn = make_turn(mcp_pool)
-    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_TARIFF_CHANGE)
+    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_PLAN_CHANGE)
 
     # anna-client's session, but the model names ben-readonly.
-    tool_output = invoke(tool, {"sub": BEN_SUB, "tariff": "family"})
+    tool_output = invoke(tool, {"sub": BEN_SUB, "plan": "family"})
 
     assert tool_output == {
         "error": "denied",
@@ -160,7 +160,7 @@ def test_denied_call_never_reaches_the_server():
         # Allowed: the card is stored, and the model reads the notice.
         (
             Decision(allowed=True),
-            [{"tariff": "Family"}],
+            [{"plan": "Family"}],
             ToolsToFinalOutputResult(is_final_output=False),
         ),
         # No decision from the PDP: no card, and the run ends with the text
@@ -185,14 +185,14 @@ def test_prepare_stores_a_card_the_policy_allows(
 
     monkeypatch.setattr(wrap.cards, "store_card", store_card)
     mcp_pool = StubMcpPool(
-        {ToolName.PREPARE_TARIFF_CHANGE: PREPARE_SCHEMA},
-        {ToolName.PREPARE_TARIFF_CHANGE: PREPARED},
+        {ToolName.PREPARE_PLAN_CHANGE: PREPARE_SCHEMA},
+        {ToolName.PREPARE_PLAN_CHANGE: PREPARED},
     )
     turn = make_turn(mcp_pool)
     turn.session.pep = StubPep(prepare_decision)
-    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_TARIFF_CHANGE)
+    tool = wrap.build_agent_tool(turn, ToolName.PREPARE_PLAN_CHANGE)
 
-    tool_output = invoke(tool, {"tariff": "family"})
+    tool_output = invoke(tool, {"plan": "family"})
 
     assert [card.details for card in stored_cards] == expected_stored_details
     # The SDK passes the step's outputs to the run's stop check.
@@ -214,7 +214,7 @@ def test_prepare_stores_a_card_the_policy_allows(
         # report.
         (
             [
-                json.dumps({"tariff": "Basic"}),
+                json.dumps({"plan": "Basic"}),
                 json.dumps(
                     {
                         "error": "denied",
@@ -244,7 +244,7 @@ def test_prepare_stores_a_card_the_policy_allows(
         ),
         # Without one the model reads the outputs, a server's refusal too.
         (
-            [json.dumps({"error": "unknown_tariff", "retryable": True})],
+            [json.dumps({"error": "unknown_plan", "retryable": True})],
             ToolsToFinalOutputResult(is_final_output=False),
         ),
     ],

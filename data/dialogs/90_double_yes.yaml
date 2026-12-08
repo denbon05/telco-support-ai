@@ -8,7 +8,7 @@ turns:
       card: true
   - say: "yes"
     expect:
-      state: { tariff: Family }
+      state: { plan: Family }
   # The card is confirmed, so the agents take this "yes".
   - say: "yes"
     expect:

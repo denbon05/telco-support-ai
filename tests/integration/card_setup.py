@@ -9,13 +9,13 @@ from api.turn.state import Turn
 from tests.integration.pool import await_with_pool
 
 
-def store_tariff_card(turn: Turn) -> Card:
+def store_plan_card(turn: Turn) -> Card:
     """Store a pending change to the Family plan in the turn; return it."""
     card = cards.build_new_card(
         session_id=turn.session.session_id,
         sub=turn.session.user.sub,
-        action=ActionKind.TARIFF_CHANGE,
-        details={"tariff": "Family"},
+        action=ActionKind.PLAN_CHANGE,
+        details={"plan": "Family"},
         view={"New": "Family, €30/month"},
     )
     asyncio.run(await_with_pool(cards.store_card(card, trace_id=turn.trace_id)))

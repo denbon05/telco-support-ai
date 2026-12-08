@@ -1,4 +1,4 @@
-name: 35_service_off
+name: 35_addon_off
 class: success
 proves: An add-on named without the word "add-on" is turned off after a card and "yes".
 user: anna-client
@@ -9,4 +9,4 @@ turns:
   - say: "yes"
     expect:
       reply_contains: ["is off"]
-      state: { service: { name: Music, enabled: false } }
+      state: { addon: { name: Music, enabled: false } }

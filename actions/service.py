@@ -15,10 +15,10 @@ from actions.contracts import (
     PreparedAction,
     TicketResult,
     extract_phone_digits,
+    normalize_addon,
     normalize_email,
     normalize_phone,
-    normalize_service,
-    normalize_tariff,
+    normalize_plan,
     parse_execution_result,
     parse_ticket_result,
 )
@@ -45,7 +45,7 @@ async def request_mock(
 
 
 async def fetch_subscriber(sub: str) -> dict:
-    """Return the subscriber's profile, tariff and services from the CRM."""
+    """Return the subscriber's profile, plan and add-ons from the CRM."""
     return await request_mock(
         "GET", "/mock/crm/subscriber", params={"sub": sub}
     )
@@ -74,67 +74,66 @@ def format_price_difference(difference: int) -> str:
     return f"{sign}{format_price(abs(difference))}"
 
 
-async def prepare_tariff_change(sub: str, tariff: str) -> PreparedAction:
-    """Check a tariff change and describe it for a confirmation card."""
+async def prepare_plan_change(sub: str, plan: str) -> PreparedAction:
+    """Check a plan change and describe it for a confirmation card."""
     subscriber = await fetch_subscriber(sub)
-    tariff_catalog = (await request_mock("GET", "/mock/crm/tariffs"))["tariffs"]
-    new_tariff = normalize_tariff(tariff, tariff_catalog)
-    current_tariff = subscriber["tariff"]
-    if new_tariff == current_tariff:
+    plan_catalog = (await request_mock("GET", "/mock/crm/plans"))["plans"]
+    new_plan = normalize_plan(plan, plan_catalog)
+    current_plan = subscriber["plan"]
+    if new_plan == current_plan:
         raise ActionError(
-            ErrorCode.SAME_TARIFF,
-            f"The subscriber is already on the {current_tariff} plan.",
-            current=current_tariff,
+            ErrorCode.SAME_PLAN,
+            f"The subscriber is already on the {current_plan} plan.",
+            current=current_plan,
         )
-    price_by_tariff = {
-        catalog_tariff["name"]: catalog_tariff["price"]
-        for catalog_tariff in tariff_catalog
+    price_by_plan = {
+        catalog_plan["name"]: catalog_plan["price"]
+        for catalog_plan in plan_catalog
     }
-    current_price = price_by_tariff[current_tariff]
-    new_price = price_by_tariff[new_tariff]
+    current_price = price_by_plan[current_plan]
+    new_price = price_by_plan[new_plan]
     # The web chat shows the keys as row labels.
     view = {
-        "Now": f"{current_tariff}, {format_price(current_price)}",
-        "New": f"{new_tariff}, {format_price(new_price)}",
+        "Now": f"{current_plan}, {format_price(current_price)}",
+        "New": f"{new_plan}, {format_price(new_price)}",
         "Difference": format_price_difference(new_price - current_price),
     }
     return build_prepared_action(
-        ActionKind.TARIFF_CHANGE, {"tariff": new_tariff}, view
+        ActionKind.PLAN_CHANGE, {"plan": new_plan}, view
     )
 
 
-async def prepare_toggle_service(
-    sub: str, service: str, should_enable: bool
+async def prepare_addon_toggle(
+    sub: str, addon: str, should_enable: bool
 ) -> PreparedAction:
-    """Check turning a service on or off and describe it for a card."""
+    """Check turning an add-on on or off and describe it for a card."""
     subscriber = await fetch_subscriber(sub)
-    # The CRM mock toggles only the services listed for the subscriber, so
+    # The CRM mock toggles only the add-ons listed for the subscriber, so
     # that list is the catalog.
-    service_by_name = {
-        service_row["service"]: service_row
-        for service_row in subscriber["services"]
+    addon_by_name = {
+        addon_row["addon"]: addon_row for addon_row in subscriber["addons"]
     }
-    service_name = normalize_service(service, list(service_by_name))
-    is_enabled_now = service_by_name[service_name]["enabled"]
+    addon_name = normalize_addon(addon, list(addon_by_name))
+    is_enabled_now = addon_by_name[addon_name]["enabled"]
     if is_enabled_now and should_enable:
         raise ActionError(
-            ErrorCode.SERVICE_ALREADY_ON,
-            f"The {service_name} add-on is already on.",
+            ErrorCode.ADDON_ALREADY_ON,
+            f"The {addon_name} add-on is already on.",
         )
     if not is_enabled_now and not should_enable:
         raise ActionError(
-            ErrorCode.SERVICE_ALREADY_OFF,
-            f"The {service_name} add-on is already off.",
+            ErrorCode.ADDON_ALREADY_OFF,
+            f"The {addon_name} add-on is already off.",
         )
-    price = format_price(service_by_name[service_name]["price"])
+    price = format_price(addon_by_name[addon_name]["price"])
     view = {
-        "Add-on": f"{service_name}, {price}",
+        "Add-on": f"{addon_name}, {price}",
         "Now": "off" if should_enable else "on",
         "New": "on" if should_enable else "off",
     }
     return build_prepared_action(
-        ActionKind.SERVICE_TOGGLE,
-        {"service": service_name, "enabled": should_enable},
+        ActionKind.ADDON_TOGGLE,
+        {"addon": addon_name, "enabled": should_enable},
         view,
     )
 
@@ -201,47 +200,47 @@ def parse_details(details_json: str) -> dict:
     return details
 
 
-async def execute_tariff_change(
+async def execute_plan_change(
     sub: str, details: dict, idempotency_key: str
 ) -> ExecutionResult:
-    """Change the tariff in the billing; its answer has `before` and `after`."""
+    """Change the plan in the billing; its answer has `before` and `after`."""
     # The billing mock keeps its own idempotency record and daily limit, so a
-    # retried key never changes the tariff twice.
+    # retried key never changes the plan twice.
     billing_answer = await request_mock(
         "POST",
-        "/mock/billing/tariff-change",
+        "/mock/billing/plan-change",
         body={
             "sub": sub,
-            "tariff": details.get("tariff", ""),
+            "plan": details.get("plan", ""),
             "idempotency_key": idempotency_key,
         },
     )
     return parse_execution_result(billing_answer)
 
 
-async def execute_service_toggle(sub: str, details: dict) -> ExecutionResult:
-    """Turn a service on or off; a change also reports `before` and `after`."""
-    service_name = details.get("service", "")
+async def execute_addon_toggle(sub: str, details: dict) -> ExecutionResult:
+    """Turn an add-on on or off; a change also reports `before` and `after`."""
+    addon_name = details.get("addon", "")
     # The CRM's answer has only the new state, so the old one is read first.
     subscriber = await fetch_subscriber(sub)
     toggle_result = parse_execution_result(
         await request_mock(
             "POST",
-            "/mock/crm/toggle-service",
+            "/mock/crm/toggle-addon",
             body={
                 "sub": sub,
-                "service": service_name,
+                "addon": addon_name,
                 "enabled": details.get("enabled", True),
             },
         )
     )
     if toggle_result["outcome"] != Outcome.TOGGLED:
         return toggle_result
-    enabled_by_service = {
-        service_row["service"]: service_row["enabled"]
-        for service_row in subscriber["services"]
+    enabled_by_addon = {
+        addon_row["addon"]: addon_row["enabled"]
+        for addon_row in subscriber["addons"]
     }
-    toggle_result["before"] = enabled_by_service.get(service_name)
+    toggle_result["before"] = enabled_by_addon.get(addon_name)
     toggle_result["after"] = toggle_result.get("enabled")
     return toggle_result
 
@@ -287,12 +286,12 @@ async def execute_action(
     """Execute a confirmed action and return the mock's outcome."""
     details = parse_details(details_json)
     # Preconditions are not checked again: the mocks refuse what they can't
-    # do, and setting a service or contact to its current value is harmless.
+    # do, and setting an add-on or contact to its current value is harmless.
     match action:
-        case ActionKind.TARIFF_CHANGE:
-            return await execute_tariff_change(sub, details, idempotency_key)
-        case ActionKind.SERVICE_TOGGLE:
-            return await execute_service_toggle(sub, details)
+        case ActionKind.PLAN_CHANGE:
+            return await execute_plan_change(sub, details, idempotency_key)
+        case ActionKind.ADDON_TOGGLE:
+            return await execute_addon_toggle(sub, details)
         case ActionKind.CONTACTS_UPDATE:
             return await execute_contacts_update(sub, details)
     raise ActionError(

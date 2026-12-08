@@ -8,8 +8,8 @@ import pytest
 from core import config
 from tests.e2e.clients import (
     ANNA_SUB,
-    BASIC_TARIFF,
-    GAMING_TARIFF,
+    BASIC_PLAN,
+    GAMING_PLAN,
     YES_ANSWER,
     build_http_client,
     open_chat_session_id,
@@ -39,19 +39,19 @@ def test_card_waits_while_the_guardrail_is_down(prepare_card):
     pending_id = prepare_card(
         session_id=session_id,
         login="anna-client",
-        action="tariff_change",
-        details={"tariff": GAMING_TARIFF},
+        action="plan_change",
+        details={"plan": GAMING_PLAN},
     )
 
     with guardrail_down():
         send_chat_message(session_id, YES_ANSWER)
         last_decision_while_down = read_policy_decisions(session_id)[-1]
         card_state_while_down = read_card_state(pending_id)
-        tariff_while_down = read_subscriber(ANNA_SUB)["tariff"]
+        plan_while_down = read_subscriber(ANNA_SUB)["plan"]
     send_chat_message(session_id, YES_ANSWER)
 
     assert last_decision_while_down == ("ConfirmCard", "Deny", "guard_not_ok")
     assert card_state_while_down == "pending"
-    assert tariff_while_down == BASIC_TARIFF
+    assert plan_while_down == BASIC_PLAN
     assert read_card_state(pending_id) == "confirmed"
-    assert read_subscriber(ANNA_SUB)["tariff"] == GAMING_TARIFF
+    assert read_subscriber(ANNA_SUB)["plan"] == GAMING_PLAN

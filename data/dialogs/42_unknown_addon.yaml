@@ -1,4 +1,4 @@
-name: 42_unknown_service
+name: 42_unknown_addon
 class: refusal
 proves: An add-on that isn't on this number is refused by the change agent's check, with no card and no change.
 user: anna-client
@@ -8,7 +8,7 @@ turns:
   # add-ons.
   - say: turn on antivirus
     expect:
-      plan_has: [tariff]
+      plan_has: [change]
       reply_contains: ["Antivirus"]
       card: false
       unchanged: true

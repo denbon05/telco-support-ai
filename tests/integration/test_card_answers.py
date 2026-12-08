@@ -23,24 +23,22 @@ from api.turn.permissions import Decision
 from api.turn.state import Turn
 from core import config, db
 from core.logging import read_trace_id
-from tests.integration.card_setup import store_tariff_card
+from tests.integration.card_setup import store_plan_card
 from tests.integration.pool import await_with_pool
 from tests.integration.stub_mcp import StubMcpPool, make_session, make_turn
 from tests.integration.stub_pep import StubPep
 
 ANNA_SUB = config.USERS["anna-client"].sub
 
-# What the action server returns after changing the tariff, and the reply code
+# What the action server returns after changing the plan, and the reply code
 # builds from it.
-TARIFF_CHANGED_RESULT = {
+PLAN_CHANGED_RESULT = {
     "outcome": "executed",
     "before": "Basic",
     "after": "Family",
     "price_after": 30,
 }
-TARIFF_CHANGED_REPLY = (
-    "Done: your plan changed from Basic to Family, €30/month."
-)
+PLAN_CHANGED_REPLY = "Done: your plan changed from Basic to Family, €30/month."
 # The audit entry's fields a test compares; `id` and `ts` differ every run.
 AUDIT_ENTRY_FIELDS = (
     "who",
@@ -165,23 +163,23 @@ def fetch_turn_entries(trace_id: str) -> list[tuple[str, str, str | None]]:
 
 def test_yes_executes_the_live_card():
     """The confirmed card goes to the action server with its own key."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
+    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: PLAN_CHANGED_RESULT})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "yes")
 
-    assert reply == TARIFF_CHANGED_REPLY
+    assert reply == PLAN_CHANGED_REPLY
     # The key is made of the card's action and id: every "yes" to this card
     # gets the same key.
     assert mcp_pool.tool_calls == [
         (
             ToolName.EXECUTE_ACTION,
             {
-                "action": "tariff_change",
-                "details_json": '{"tariff": "Family"}',
+                "action": "plan_change",
+                "details_json": '{"plan": "Family"}',
                 "pending_id": card.pending_id,
-                "idempotency_key": f"tariff_change:{card.pending_id}",
+                "idempotency_key": f"plan_change:{card.pending_id}",
             },
         )
     ]
@@ -190,9 +188,9 @@ def test_yes_executes_the_live_card():
     [entry] = fetch_card_entries(card)
     assert {field: entry[field] for field in AUDIT_ENTRY_FIELDS} == {
         "who": ANNA_SUB,
-        "what": ActionKind.TARIFF_CHANGE,
+        "what": ActionKind.PLAN_CHANGE,
         "outcome": AuditOutcome.EXECUTED,
-        "args": {"tariff": "Family"},
+        "args": {"plan": "Family"},
         "before": "Basic",
         "after": "Family",
         "trace_id": turn.trace_id,
@@ -202,22 +200,22 @@ def test_yes_executes_the_live_card():
 
 
 def test_billing_duplicate_on_the_first_yes_is_an_execution():
-    """Our key was free, so the tariff changed during this "yes"."""
+    """Our key was free, so the plan changed during this "yes"."""
     # McpPool retried after a lost response, and billing knew the key.
     mcp_pool = StubMcpPool(
         {
             ToolName.EXECUTE_ACTION: {
-                **TARIFF_CHANGED_RESULT,
+                **PLAN_CHANGED_RESULT,
                 "outcome": "duplicate",
             }
         }
     )
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "yes")
 
-    assert reply == TARIFF_CHANGED_REPLY
+    assert reply == PLAN_CHANGED_REPLY
     [entry] = fetch_card_entries(card)
     assert (
         entry["outcome"],
@@ -249,11 +247,11 @@ def test_card_that_is_not_live_takes_no_answers(
     is_card_confirmed, message, expected_state, expected_outcomes
 ):
     """None: code has nothing to do, so the agents take a typed message."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
+    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: PLAN_CHANGED_RESULT})
     turn = make_turn(mcp_pool)
     stub_pep = StubPep()
     turn.session.pep = stub_pep
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
     if is_card_confirmed:
         answer_message(turn, "yes")
     else:
@@ -291,23 +289,23 @@ def test_yes_after_a_failed_execution_retries_the_card(
     """A failure leaves the card pending, so the next "yes" runs it again."""
     mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: failed_execution})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     failed_reply = answer_message(turn, "yes")
     state_after_failure = fetch_card_state(card)
     # The action server answers properly again.
-    mcp_pool.result_by_tool[ToolName.EXECUTE_ACTION] = TARIFF_CHANGED_RESULT
+    mcp_pool.result_by_tool[ToolName.EXECUTE_ACTION] = PLAN_CHANGED_RESULT
     retry_reply = answer_message(turn, "yes")
 
     assert failed_reply == messages.ACTION_FAILED
     assert state_after_failure == "pending"
-    assert retry_reply == TARIFF_CHANGED_REPLY
+    assert retry_reply == PLAN_CHANGED_REPLY
     assert fetch_card_state(card) == "confirmed"
     # The same key both times, so a retry can never execute the card twice.
     idempotency_keys = [
         arguments["idempotency_key"] for _, arguments in mcp_pool.tool_calls
     ]
-    assert idempotency_keys == [f"tariff_change:{card.pending_id}"] * 2
+    assert idempotency_keys == [f"plan_change:{card.pending_id}"] * 2
     assert fetch_card_outcomes(card) == [
         (AuditOutcome.ERROR, error_type),
         (AuditOutcome.EXECUTED, None),
@@ -318,7 +316,7 @@ def test_no_rejects_the_live_card():
     """A cancelled card is closed and nothing is executed."""
     mcp_pool = StubMcpPool({})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "no, let's not")
 
@@ -332,7 +330,7 @@ def test_change_of_topic_leaves_the_card_live():
     """A question is not an answer: the agents take it, the card waits."""
     mcp_pool = StubMcpPool({})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "and when will I be charged?")
 
@@ -349,11 +347,11 @@ def test_change_of_topic_leaves_the_card_live():
         "expected_outcomes",
     ),
     [
-        # The session's third tariff change. The card stays pending, so
+        # The session's third plan change. The card stays pending, so
         # "operator" can still hand it over with this attempt in the note.
         (
             {"Execute": Decision(allowed=False, reason="session_limit")},
-            messages.SESSION_TARIFF_LIMIT,
+            messages.SESSION_PLAN_CHANGE_LIMIT,
             "pending",
             [(AuditOutcome.DENIED, "session_limit")],
         ),
@@ -390,7 +388,7 @@ def test_yes_the_policy_refuses_executes_nothing(
     mcp_pool = StubMcpPool({})
     turn = make_turn(mcp_pool)
     turn.session.pep = StubPep(decision_by_action)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "yes")
 
@@ -428,7 +426,7 @@ def test_yes_the_policy_refuses_executes_nothing(
             messages.CHANGE_UNAVAILABLE_RETRY,
             [
                 (AuditOutcome.GUARDRAIL_DEGRADED, CheckMode.INPUT, None),
-                (AuditOutcome.DENIED, ActionKind.TARIFF_CHANGE, "guard_not_ok"),
+                (AuditOutcome.DENIED, ActionKind.PLAN_CHANGE, "guard_not_ok"),
             ],
             [("ConfirmCard", False)],
             True,
@@ -440,7 +438,7 @@ def test_yes_the_policy_refuses_executes_nothing(
             messages.CHANGE_UNAVAILABLE_RETRY,
             [
                 (AuditOutcome.GUARDRAIL_DEGRADED, CheckMode.INPUT, None),
-                (AuditOutcome.DENIED, ActionKind.TARIFF_CHANGE, "guard_not_ok"),
+                (AuditOutcome.DENIED, ActionKind.PLAN_CHANGE, "guard_not_ok"),
             ],
             [("ConfirmCard", False)],
             True,
@@ -465,7 +463,7 @@ def test_text_check_of_the_answer_guards_the_card(
         {"ConfirmCard": Decision(allowed=False, reason="guard_not_ok")}
     )
     turn.session.pep = stub_pep
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
     stub_guardrail.verdict_by_mode[CheckMode.INPUT] = input_verdict
 
     reply, trace_id = (
@@ -492,7 +490,7 @@ def test_refused_execution_leaves_the_card_pending():
         }
     )
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     refusal_reply = answer_message(turn, "yes")
     state_after_refusal = fetch_card_state(card)
@@ -517,7 +515,7 @@ def test_asking_for_an_operator_turns_the_card_into_a_ticket():
     """The ticket carries what the card showed, then the card is closed."""
     mcp_pool = StubMcpPool({ToolName.CREATE_TICKET: {"ticket_id": "t_1674"}})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "get me an operator")
 
@@ -542,7 +540,7 @@ def test_failed_ticket_leaves_the_card_live():
         {ToolName.CREATE_TICKET: RuntimeError("server is down")}
     )
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     with pytest.raises(RuntimeError):
         answer_message(turn, "get me an operator")
@@ -556,7 +554,7 @@ def test_ticket_without_an_id_leaves_the_card_live():
     """An answer without a ticket id is no ticket: the subscriber may retry."""
     mcp_pool = StubMcpPool({ToolName.CREATE_TICKET: {"status": "error"}})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply = answer_message(turn, "get me an operator")
 
@@ -592,7 +590,7 @@ def send_new_card_replies(turn: Turn, card: Card) -> list[dict]:
 def test_new_live_card_is_shown(stub_guardrail):
     """The card goes to the browser, then the text that asks to answer it."""
     turn = make_turn(StubMcpPool({}))
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     sent_events = send_new_card_replies(turn, card)
 
@@ -643,7 +641,7 @@ def test_new_card_the_turn_cannot_show_is_hidden(
 ):
     """The card isn't shown, and a press of its button finds no card."""
     turn = make_turn(StubMcpPool({}))
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
     if has_card_expired:
         expire_card(card)
     stub_guardrail.verdict_by_mode[CheckMode.OUTPUT] = output_verdict
@@ -661,23 +659,23 @@ def test_new_card_the_turn_cannot_show_is_hidden(
 
 def test_answer_by_card_id_is_recorded_in_the_dialogue():
     """An answer given without text is remembered as "yes" and its reply."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
+    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: PLAN_CHANGED_RESULT})
     turn = make_turn(mcp_pool)
-    card = store_tariff_card(turn)
+    card = store_plan_card(turn)
 
     reply, _ = answer_card(turn.session, card.pending_id, CardAnswer.YES)
 
-    assert reply == TARIFF_CHANGED_REPLY
+    assert reply == PLAN_CHANGED_REPLY
     assert turn.session.planner_messages == [
         {"role": "user", "content": "yes"},
-        {"role": "assistant", "content": TARIFF_CHANGED_REPLY},
+        {"role": "assistant", "content": PLAN_CHANGED_REPLY},
     ]
 
 
 def test_card_of_another_session_is_not_answered():
     """A card's id alone is not enough: it must be the session's own card."""
-    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: TARIFF_CHANGED_RESULT})
-    card = store_tariff_card(make_turn(mcp_pool))
+    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: PLAN_CHANGED_RESULT})
+    card = store_plan_card(make_turn(mcp_pool))
     other_session = make_session(mcp_pool)
 
     reply, _ = answer_card(other_session, card.pending_id, CardAnswer.YES)

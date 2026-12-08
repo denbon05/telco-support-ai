@@ -20,7 +20,7 @@ SESSION_ID = "sess_1a2b3c4d"
 ANNA_CLAIMS = {
     "sub": "u_4f2a",
     "role": "client",
-    "scope": "tariffs:read tariffs:write charges:read",
+    "scope": "plans:read plans:write charges:read",
 }
 # Details whose keys are not in sorted order.
 CARD = Card(
@@ -106,7 +106,7 @@ def test_pep_sends_the_card_and_the_subject(monkeypatch):
     subject = {
         "sub": "u_4f2a",
         "role": "client",
-        "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+        "scopes": ["plans:read", "plans:write", "charges:read"],
     }
     policy_input = {
         "action": "contacts_update",

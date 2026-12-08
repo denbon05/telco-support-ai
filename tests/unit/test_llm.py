@@ -6,7 +6,7 @@ from api.agents.tools import ToolName
 
 def test_report_is_the_agents_text():
     """The report is what the agent wrote, not what its tools returned."""
-    tool_call = ToolCall(ToolName.GET_MY_TARIFF, "{}")
+    tool_call = ToolCall(ToolName.GET_MY_PLAN, "{}")
     run = AgentRun("The Basic plan", [tool_call], 1.0)
 
     assert run.report == "The Basic plan"

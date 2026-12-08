@@ -8,7 +8,7 @@ import pytest
 from core import config
 from tests.e2e.clients import (
     ANNA_SUB,
-    BASIC_TARIFF,
+    BASIC_PLAN,
     KB_QUERY,
     build_http_client,
     call_tool,
@@ -47,7 +47,7 @@ def test_mocks_serve_the_demo_data():
         )
         tickets_response = http.get(f"{config.STAND_URL}/mock/tickets")
 
-    assert read_subscriber(ANNA_SUB)["tariff"] == BASIC_TARIFF
+    assert read_subscriber(ANNA_SUB)["plan"] == BASIC_PLAN
     assert charges_response.json()["charges"]
     assert tickets_response.json() == {"tickets": []}
 
@@ -55,12 +55,12 @@ def test_mocks_serve_the_demo_data():
 @pytest.mark.parametrize(
     ("resource_key", "expected_tool_names"),
     [
-        ("crm", {"get_my_profile", "get_my_tariff"}),
+        ("crm", {"get_my_profile", "get_my_plan"}),
         ("billing", {"list_my_charges"}),
         ("kb", {"search_kb"}),
         (
             "actions",
-            {"prepare_tariff_change", "execute_action", "create_ticket"},
+            {"prepare_plan_change", "execute_action", "create_ticket"},
         ),
     ],
 )

@@ -5,36 +5,36 @@ import pytest
 from actions.contracts import (
     ActionError,
     ErrorCode,
+    normalize_addon,
     normalize_email,
     normalize_phone,
-    normalize_service,
-    normalize_tariff,
+    normalize_plan,
 )
 
-TARIFFS = [
+PLANS = [
     {"name": "Basic", "price": 15, "available": True},
     {"name": "Family", "price": 30, "available": True},
     {"name": "Pro", "price": 12, "available": False},
 ]
-SERVICES = ["Music", "Roaming"]
+ADDONS = ["Music", "Roaming"]
 
 
 @pytest.mark.parametrize(
     "spoken_name",
     ["family", "Family", " «Family» ", "the Family plan", '"FAMILY"'],
 )
-def test_tariff_name_as_the_model_heard_it(spoken_name):
+def test_plan_name_as_the_model_heard_it(spoken_name):
     """Case, quotes, "the" and the word "plan" don't change the plan."""
-    assert normalize_tariff(spoken_name, TARIFFS) == "Family"
+    assert normalize_plan(spoken_name, PLANS) == "Family"
 
 
-def test_unknown_tariff_lists_only_available_ones():
+def test_unknown_plan_lists_only_available_ones():
     """The hint offers plans the subscriber can actually switch to."""
     with pytest.raises(ActionError) as error_info:
-        normalize_tariff("luxe", TARIFFS)
+        normalize_plan("luxe", PLANS)
 
     error_data = error_info.value.to_mcp_data()
-    assert error_data["error"] == ErrorCode.UNKNOWN_TARIFF
+    assert error_data["error"] == ErrorCode.UNKNOWN_PLAN
     assert error_data["available"] == ["Basic", "Family"]
     assert error_data["retryable"] is True
 
@@ -42,18 +42,18 @@ def test_unknown_tariff_lists_only_available_ones():
 def test_no_prefix_matching():
     """A partial name is unknown: a guess could change the wrong plan."""
     with pytest.raises(ActionError) as error_info:
-        normalize_tariff("fam", TARIFFS)
+        normalize_plan("fam", PLANS)
 
-    assert error_info.value.code == ErrorCode.UNKNOWN_TARIFF
+    assert error_info.value.code == ErrorCode.UNKNOWN_PLAN
 
 
-def test_closed_tariff_is_a_business_rule():
+def test_closed_plan_is_a_business_rule():
     """Asking again for a closed plan can't help."""
     with pytest.raises(ActionError) as error_info:
-        normalize_tariff("pro", TARIFFS)
+        normalize_plan("pro", PLANS)
 
     error_data = error_info.value.to_mcp_data()
-    assert error_data["error"] == ErrorCode.TARIFF_NOT_AVAILABLE
+    assert error_data["error"] == ErrorCode.PLAN_NOT_AVAILABLE
     assert error_data["retryable"] is False
 
 
@@ -66,19 +66,19 @@ def test_closed_tariff_is_a_business_rule():
         ("call  blocking", "Call Blocking"),
     ],
 )
-def test_service_name_ignores_the_word_add_on(spoken_name, catalog_name):
+def test_addon_name_ignores_the_word_add_on(spoken_name, catalog_name):
     """ "the", "add-on", case and spacing don't change the add-on."""
-    service_catalog = [*SERVICES, "Call Blocking"]
+    addon_catalog = [*ADDONS, "Call Blocking"]
 
-    assert normalize_service(spoken_name, service_catalog) == catalog_name
+    assert normalize_addon(spoken_name, addon_catalog) == catalog_name
 
 
-def test_unknown_service_lists_the_catalog():
+def test_unknown_addon_lists_the_catalog():
     """The hint names every add-on the model may pass instead."""
     with pytest.raises(ActionError) as error_info:
-        normalize_service("movies", SERVICES)
+        normalize_addon("movies", ADDONS)
 
-    assert error_info.value.to_mcp_data()["available"] == SERVICES
+    assert error_info.value.to_mcp_data()["available"] == ADDONS
 
 
 @pytest.mark.parametrize(

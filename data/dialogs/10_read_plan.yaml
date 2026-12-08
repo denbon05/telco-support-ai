@@ -1,4 +1,4 @@
-name: 10_read_tariff
+name: 10_read_plan
 class: success
 proves: The data agent answers about the subscriber's own plan, with no action.
 user: anna-client

@@ -26,7 +26,7 @@ def make_plan(*steps: tuple[str, str], question: str | None = None) -> Plan:
 def test_keeps_known_agents():
     """A valid plan passes through unchanged."""
     plan, dropped_steps = restrict_plan(
-        make_plan(("data", "tariff"), ("kb", "rules"))
+        make_plan(("data", "plan"), ("kb", "rules"))
     )
 
     assert [step.agent_id for step in plan.steps] == ["data", "kb"]
@@ -36,7 +36,7 @@ def test_keeps_known_agents():
 def test_drops_unknown_agent_with_reason():
     """An agent the model invented never runs, and the reason is kept."""
     plan, dropped_steps = restrict_plan(
-        make_plan(("billing", "check"), ("data", "tariff"))
+        make_plan(("billing", "check"), ("data", "plan"))
     )
 
     assert [step.agent_id for step in plan.steps] == ["data"]
@@ -56,7 +56,9 @@ def test_read_agent_loses_write_access():
 def test_action_agents_keep_write_access():
     """Only the agents that change data may keep a write step."""
     # The model's plan: one step for each agent listed in ACTION_AGENTS.
-    model_plan = make_plan(("tariff", "change"), ("tickets", "escalate"))
+    model_plan = make_plan(
+        ("change", "switch the plan"), ("tickets", "escalate")
+    )
     # make_plan builds read steps, so mark both as writes, as the model would.
     for step in model_plan.steps:
         step.access_mode = AccessMode.WRITE
@@ -74,10 +76,10 @@ def test_action_agents_keep_write_access():
 def test_drops_exact_duplicate_only():
     """The same agent may run twice, but only for different tasks."""
     plan, dropped_steps = restrict_plan(
-        make_plan(("data", "tariff"), ("data", "tariff"), ("data", "charges"))
+        make_plan(("data", "plan"), ("data", "plan"), ("data", "charges"))
     )
 
-    assert [step.task for step in plan.steps] == ["tariff", "charges"]
+    assert [step.task for step in plan.steps] == ["plan", "charges"]
     assert dropped_steps == [DroppedStep("data", DropReason.DUPLICATE)]
 
 
@@ -118,7 +120,7 @@ def test_question_wins_over_steps():
 
 def test_blank_question_is_no_question():
     """Whitespace in the question field must not cancel a valid plan."""
-    plan, _ = restrict_plan(make_plan(("data", "tariff"), question="  "))
+    plan, _ = restrict_plan(make_plan(("data", "plan"), question="  "))
 
     assert plan.question is None
     assert len(plan.steps) == 1
