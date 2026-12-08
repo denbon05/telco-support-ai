@@ -19,6 +19,7 @@ from api.repositories.cards import Card, CardState
 from api.sessions import Session
 from api.turn import card_answers, journal, messages, results, run
 from api.turn.answers import CardAnswer
+from api.turn.card_answers import AnsweredCard
 from api.turn.permissions import Decision
 from api.turn.state import Turn
 from core import config, db
@@ -125,8 +126,8 @@ def run_and_read_trace[T](
 
 def answer_card(
     session: Session, pending_id: str, answer: CardAnswer
-) -> tuple[str | None, str]:
-    """Return the reply to an answer given to a card by its id, and its trace."""
+) -> tuple[AnsweredCard | None, str]:
+    """Return what an answer given to a card by its id did, and its trace."""
     # The web chat's card buttons reach this through the decision endpoint.
     return run_and_read_trace(
         card_answers.decide_card(session, pending_id, answer)
@@ -466,11 +467,14 @@ def test_text_check_of_the_answer_guards_the_card(
     card = store_plan_card(turn)
     stub_guardrail.verdict_by_mode[CheckMode.INPUT] = input_verdict
 
-    reply, trace_id = (
-        answer_in_a_turn(turn.session, message)
-        if message
-        else answer_card(turn.session, card.pending_id, CardAnswer.YES)
-    )
+    if message:
+        reply, trace_id = answer_in_a_turn(turn.session, message)
+    else:
+        answered_card, trace_id = answer_card(
+            turn.session, card.pending_id, CardAnswer.YES
+        )
+        assert answered_card is not None
+        reply = answered_card.reply
 
     assert reply == expected_reply
     assert fetch_turn_entries(trace_id) == expected_entries
@@ -663,9 +667,12 @@ def test_answer_by_card_id_is_recorded_in_the_dialogue():
     turn = make_turn(mcp_pool)
     card = store_plan_card(turn)
 
-    reply, _ = answer_card(turn.session, card.pending_id, CardAnswer.YES)
+    answered_card, _ = answer_card(
+        turn.session, card.pending_id, CardAnswer.YES
+    )
 
-    assert reply == PLAN_CHANGED_REPLY
+    assert answered_card is not None
+    assert answered_card.reply == PLAN_CHANGED_REPLY
     assert turn.session.planner_messages == [
         {"role": "user", "content": "yes"},
         {"role": "assistant", "content": PLAN_CHANGED_REPLY},
@@ -678,8 +685,38 @@ def test_card_of_another_session_is_not_answered():
     card = store_plan_card(make_turn(mcp_pool))
     other_session = make_session(mcp_pool)
 
-    reply, _ = answer_card(other_session, card.pending_id, CardAnswer.YES)
+    answered_card, _ = answer_card(
+        other_session, card.pending_id, CardAnswer.YES
+    )
 
-    assert reply is None
+    assert answered_card is None
     assert mcp_pool.tool_calls == []
     assert fetch_card_state(card) == "pending"
+
+
+@pytest.mark.parametrize(
+    ("answer", "decision_by_action", "expected_state"),
+    [
+        (CardAnswer.YES, {}, CardState.CONFIRMED),
+        # The session's third plan change: the "yes" changed nothing.
+        (
+            CardAnswer.YES,
+            {"Execute": Decision(allowed=False, reason="session_limit")},
+            CardState.PENDING,
+        ),
+        (CardAnswer.NO, {}, CardState.REJECTED),
+    ],
+)
+def test_answer_by_card_id_reports_the_card_state(
+    answer, decision_by_action, expected_state
+):
+    """The button's outcome is what happened to the card, not the answer."""
+    mcp_pool = StubMcpPool({ToolName.EXECUTE_ACTION: PLAN_CHANGED_RESULT})
+    turn = make_turn(mcp_pool)
+    turn.session.pep = StubPep(decision_by_action)
+    card = store_plan_card(turn)
+
+    answered_card, _ = answer_card(turn.session, card.pending_id, answer)
+
+    assert answered_card is not None
+    assert answered_card.state == expected_state

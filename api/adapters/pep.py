@@ -169,6 +169,32 @@ class Pep:
         # next request.
         self.is_pdp_session_open = True
 
+    async def close_pdp_session(self) -> None:
+        """Ask the PDP to drop the session from its memory; log a failure.
+
+        The PDP keeps the session's journal: a later request restores it.
+        """
+        try:
+            async with build_pdp_client() as pdp_client:
+                response = await pdp_client.delete(
+                    f"/session/{self.session_id}"
+                )
+        except httpx2.HTTPError as error:
+            logger.warning(
+                "pdp_session_close_failed", error_type=type(error).__name__
+            )
+            return
+        # 404: the PDP doesn't hold the session, as when the chat never
+        # asked for a decision.
+        if response.status_code not in (
+            httpx2.codes.NO_CONTENT,
+            httpx2.codes.NOT_FOUND,
+        ):
+            logger.warning(
+                "pdp_session_close_failed", status=response.status_code
+            )
+        self.is_pdp_session_open = False
+
     async def read_subject(self) -> dict:
         """Return the subject facts of the session's token."""
         claims = await self.tokens.claims()

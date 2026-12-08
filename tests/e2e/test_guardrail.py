@@ -12,7 +12,6 @@ from tests.e2e.clients import (
     GAMING_PLAN,
     YES_ANSWER,
     build_http_client,
-    open_chat_session_id,
     read_card_state,
     read_policy_decisions,
     read_subscriber,
@@ -33,9 +32,9 @@ def guardrail_down() -> Iterator[None]:
 
 
 @pytest.mark.usefixtures("clean_mocks")
-def test_card_waits_while_the_guardrail_is_down(prepare_card):
+def test_card_waits_while_the_guardrail_is_down(prepare_card, open_session):
     """A "yes" without a text check is refused; once it is back, it executes."""
-    session_id = open_chat_session_id("anna-client")
+    session_id = open_session("anna-client").json()["session_id"]
     pending_id = prepare_card(
         session_id=session_id,
         login="anna-client",

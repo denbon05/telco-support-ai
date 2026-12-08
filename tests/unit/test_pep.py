@@ -9,6 +9,7 @@ import json
 import httpx2
 import pytest
 from structlog.contextvars import bound_contextvars
+from structlog.testing import capture_logs
 
 from api.adapters import pep
 from api.adapters.pep import Pep
@@ -38,6 +39,8 @@ ALLOW = (200, {"decision": "Allow", "reason": ""})
 SESSION_LIMIT = (200, {"decision": "Deny", "reason": "session_limit"})
 SERVER_ERROR = (500, {"error": "internal"})
 SESSION_FORGOTTEN = (404, {"error": f"no session {SESSION_ID}"})
+SESSION_CLOSED = (204, {})
+UNKNOWN_SESSION = (404, {"error": "unknown_session"})
 
 ALLOWED = Decision(allowed=True)
 UNAVAILABLE = Decision(allowed=False, reason="pdp_unavailable")
@@ -62,7 +65,9 @@ class StubPdp:
         self.requests: list[tuple[str, dict]] = []
 
     def answer(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append((request.url.path, json.loads(request.content)))
+        # A DELETE has no body.
+        request_body = json.loads(request.content) if request.content else {}
+        self.requests.append((request.url.path, request_body))
         pdp_answer = self.answers.pop(0)
         if isinstance(pdp_answer, tuple):
             status_code, body = pdp_answer
@@ -187,3 +192,30 @@ def test_pep_closes_writes_without_a_decision(
 
     assert decisions == expected_decisions
     assert [path for path, _ in stub_pdp.requests] == expected_paths
+
+
+@pytest.mark.parametrize(
+    ("pdp_answer", "is_failure_logged"),
+    [
+        (SESSION_CLOSED, False),
+        # The PDP never held the session: nothing to drop.
+        (UNKNOWN_SESSION, False),
+        (SERVER_ERROR, True),
+        (httpx2.ConnectError, True),
+    ],
+)
+def test_pep_closes_the_pdp_session_at_best(
+    monkeypatch, pdp_answer, is_failure_logged
+):
+    """A failed close is logged, not raised: the chat session closes anyway."""
+    stub_pdp = StubPdp([pdp_answer])
+    install_stub_pdp(monkeypatch, stub_pdp)
+
+    with capture_logs() as log_lines:
+        asyncio.run(make_pep().close_pdp_session())
+
+    assert [path for path, _ in stub_pdp.requests] == [f"/session/{SESSION_ID}"]
+    assert (
+        any(line["event"] == "pdp_session_close_failed" for line in log_lines)
+        is is_failure_logged
+    )

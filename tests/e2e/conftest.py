@@ -13,7 +13,12 @@ from api.adapters.pep import Pep
 from api.adapters.tokens import Tokens
 from api.repositories.cards import build_new_card, store_card
 from core import config, db
-from tests.e2e.clients import build_http_client, reset_mocks
+from tests.e2e.clients import (
+    build_http_client,
+    close_chat_session,
+    open_chat_session,
+    reset_mocks,
+)
 
 # A URL of each service that answers 200 while the service is up. The action
 # server has no health endpoint: its resource metadata serves as one.
@@ -53,6 +58,26 @@ def running_stack() -> Iterator[None]:
     yield
     # The next `make e2e` or `make scenarios` starts from the demo data.
     reset_mocks()
+
+
+@pytest.fixture
+def open_session() -> Iterator[Callable[[str], httpx2.Response]]:
+    """Return a function that opens a chat session; close them after the test."""
+    opened_session_ids: list[str] = []
+
+    def open_and_remember(login: str) -> httpx2.Response:
+        response = open_chat_session(login)
+        if response.status_code == httpx2.codes.OK:
+            opened_session_ids.append(response.json()["session_id"])
+        return response
+
+    yield open_and_remember
+    # Each session holds its MCP connections until it is closed.
+    for session_id in opened_session_ids:
+        assert (
+            close_chat_session(session_id).status_code
+            == httpx2.codes.NO_CONTENT
+        )
 
 
 @pytest.fixture

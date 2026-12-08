@@ -3,20 +3,20 @@
 import httpx2
 import pytest
 
-from tests.e2e.clients import open_chat_session
-
 
 @pytest.mark.parametrize(
     ("login", "expected_status"),
     [
         ("anna-client", httpx2.codes.OK),
         # A login the issuer doesn't know.
-        ("nobody", httpx2.codes.BAD_REQUEST),
+        ("nobody", httpx2.codes.UNPROCESSABLE_CONTENT),
     ],
 )
-def test_session_opens_for_known_users_only(login, expected_status):
+def test_session_opens_for_known_users_only(
+    open_session, login, expected_status
+):
     """A known user gets a session id, an unknown one a refusal."""
-    response = open_chat_session(login)
+    response = open_session(login)
 
     assert response.status_code == expected_status
     assert ("session_id" in response.json()) == (
@@ -37,8 +37,10 @@ def test_session_opens_for_known_users_only(login, expected_status):
         ("olivia-operator", "get_subscriber_overview", True),
     ],
 )
-def test_session_shows_the_tools_its_token_allows(login, tool_name, is_visible):
+def test_session_shows_the_tools_its_token_allows(
+    open_session, login, tool_name, is_visible
+):
     """The session's tools come from the claims of the user's real token."""
-    response = open_chat_session(login)
+    response = open_session(login)
 
     assert (tool_name in response.json()["visible_tools"]) == is_visible

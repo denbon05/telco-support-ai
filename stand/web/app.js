@@ -9,6 +9,7 @@
  *   {type:"done", trace_id}                the turn ended, its id in the journals
  *
  * A confirmation: POST /api/cards/{pending_id}/decision {"answer":"yes"|"no"}.
+ * Leaving the page: DELETE /api/session/{session_id} closes the session.
  */
 const BACKEND = 'http://127.0.0.1:8000';
 
@@ -143,4 +144,10 @@ $('form').onsubmit = e => {
   send(text);
 };
 $('user').onchange = () => { log.replaceChildren(); openSession(); };
+// keepalive lets the request outlive the page; the backend closes a session
+// that is left open after an idle timeout anyway.
+window.addEventListener('pagehide', () => {
+  if (sessionId === null) return;
+  fetch(`${BACKEND}/api/session/${sessionId}`, { method: 'DELETE', keepalive: true });
+});
 if (sessionId === null) openSession();
