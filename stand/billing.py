@@ -1,21 +1,21 @@
-"""MCP Billing: списания абонента (готовый read-сервер стенда).
+"""The billing MCP server: a subscriber's charges, read only.
 
-Исполнение операций биллинга здесь не выставляется: write-путь контура
-идёт через action-MCP (его пишет студент) поверх REST-моков, где стоят
-идемпотентность и дневной лимит.
+Billing operations are not offered here: the write path goes through the
+action server (actions/) to the REST mocks, which keep the idempotency
+records and the daily limit.
 """
 
 from __future__ import annotations
 
 from mcp.server.auth.middleware.auth_context import get_access_token
 
-from core.config import RESOURCES
+from core.config import RESOURCE_URI_BY_KEY
 from core.server_auth import make_mcp_server
 from stand import store
 
 billing = make_mcp_server(
     "billing",
-    resource=RESOURCES["billing"],
+    resource=RESOURCE_URI_BY_KEY["billing"],
     instructions=(
         "The subscriber's charges. The token of the call names the subscriber."
     ),

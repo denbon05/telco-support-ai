@@ -1,37 +1,36 @@
-"""Policy-сервис (PDP): решения о правах выдаёт Dogwood-политика.
+"""The policy decision point (PDP): a Dogwood policy decides what is allowed.
 
     uvicorn --factory pdp.service:build_app --host 127.0.0.1 --port 9100
 
-Архитектура PEP/PDP: оркестратор — точка принуждения (enforcement
-point): перед каждым шагом write-пути спрашивает сервис; сам решений
-не принимает. Сервис — точка решения (decision point): держит
-per-session authorizer dogwood-py и отвечает по политикам из
-policies/cards.dw.
+PEP/PDP: the backend's policy enforcement point (api/adapters/pep.py) asks
+this service before every stage of a card and makes no decision itself. This
+service is the decision point: it keeps a dogwood-py authorizer per session
+and answers by the policies in policies/cards.dw.
 
-Путь «да — что да?» в политиках:
-  Prepare     → разрешён клиенту с plans:write (идентичность — не
-                аргумент); Allow фиксируется в журнале карточек
-  ConfirmCard → разрешён, только если та же карточка (pending_id)
-                недавно готовилась — formerly Prepare; событие «да»
-                пишется в историю политики и открывает путь к Execute
-  Execute     → разрешён, только если было подтверждение той же
-                карточки — formerly ConfirmCard; forbid-лимит: не более
-                двух исполнений тарифа за сессию
+How the policies answer "a yes to what?":
+  Prepare     → allowed to a client with plans:write (the identity is never
+                an argument); the Allow is kept in the session's card journal
+  ConfirmCard → allowed only if the same card (pending_id) was prepared
+                recently (formerly Prepare); the "yes" goes into the
+                policy's history and opens the way to Execute
+  Execute     → allowed only if the same card was confirmed (formerly
+                ConfirmCard); a forbid rule allows at most two plan changes
+                per session
 
-Субъектные факты (sub/role/scopes) сервису передаёт PEP — они взяты из
-JWT, который backend уже получил у издателя (доверенный клиент).
+The PEP passes the subject's facts (sub, role, scopes) to this service; they
+come from the JWT the backend, a trusted client, got from the issuer.
 
-Честные оговорки:
-  - dogwood-py — неофициальный экспериментальный PyO3-порт reference
-    интерпретатора; прод-аналог паттерна — AgentCore Policy;
+Caveats:
+  - dogwood-py is an unofficial, experimental PyO3 port of the reference
+    interpreter; AgentCore Policy is a production counterpart of the pattern;
   - live events carry no timestamps (all ts=0), so the formerly windows
     never close live; the card's lifetime is checked by the policy instead:
     the service stamps its clock into every request (input.now) and a
     Prepare's deadline (input.expires_at);
-  - вердикт биндинга — строка Allow/Deny без причины: reason у Deny
-    синтезирует сервис из собственного журнала сессии.
+  - the binding's verdict is a bare Allow or Deny: the service names a
+    Deny's reason from its own journal of the session.
 
-Журнал решений — таблица policy_events в Postgres.
+The decisions are logged to the policy_events table in Postgres.
 """
 
 from __future__ import annotations
@@ -58,9 +57,10 @@ ROOT = Path(__file__).resolve().parent
 POLICY_FILE = ROOT / "policies" / "cards.dw"
 SCHEMA_FILE = ROOT / "policies" / "schema.cedarschema"
 
-SESSION_IDLE_SEC = int(1e9)  # сессия PDP живёт вместе с сессией чата
+SESSION_IDLE_SEC = int(1e9)  # a PDP session lives as long as the chat's
 CARD_TTL_SEC = config.CARD_TTL_SEC
-PLAN_CHANGE_LIMIT = 2  # для синтеза reason; само число считает политика
+# For a Deny's reason only: the policy does its own counting.
+PLAN_CHANGE_LIMIT = 2
 IDENTITY_KEYS = ("user_id", "account", "subscriber", "msisdn")
 
 
@@ -93,10 +93,10 @@ async def _audit(
         )
 
 
-# POST-QA: rename to PdpSession: api.sessions.Session is the chat's session,
-# this is the PDP's state for it.
 @dataclass
 class Session:
+    """The PDP's state for one chat session."""
+
     session_id: str
     subject: dict
     authorizer: native.NativeAuthorizer
@@ -121,7 +121,7 @@ class SubjectMismatchError(Exception):
 
 
 class PolicyService:
-    """Per-session authorizer'ы + сервисные проверки, которых нет в политике."""
+    """Authorizers per session, and the checks the policy doesn't make."""
 
     def __init__(self) -> None:
         self._policy = POLICY_FILE.read_text(encoding="utf-8")
@@ -250,7 +250,7 @@ class PolicyService:
         )
 
     def _explain(self, session: Session, action: str, payload: dict) -> str:
-        """Reason у Deny: биндинг отдаёт только строку, причину называет сервис."""
+        """Return why a request was denied: the binding gives only Allow or Deny."""
         if any(key in payload for key in IDENTITY_KEYS):
             return "identity_in_args"
         if not payload.get("guard_ok", False):
@@ -359,7 +359,8 @@ def build_app() -> Starlette:
 
 
 if __name__ == "__main__":
-    # один воркер: authorizer однопоточный (unsendable), журнал сессии живёт в процессе
+    # One worker: an authorizer is single-threaded (unsendable), and the
+    # sessions' journals live in this process.
     uvicorn.run(
         build_app(), host="127.0.0.1", port=config.PDP_PORT, log_level="warning"
     )

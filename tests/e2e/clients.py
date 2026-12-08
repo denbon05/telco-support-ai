@@ -70,7 +70,10 @@ def issue_token(login: str, resource_key: str) -> str:
     with build_http_client() as http:
         response = http.post(
             f"{config.ISSUER_URL}/token",
-            json={"resource": config.RESOURCES[resource_key], "user": login},
+            json={
+                "resource": config.RESOURCE_URI_BY_KEY[resource_key],
+                "user": login,
+            },
         )
     response.raise_for_status()
     return response.json()["access_token"]

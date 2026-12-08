@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
+import httpx2
 from agents import (
     Agent,
     AgentOutputSchema,
@@ -16,8 +17,12 @@ from agents import (
     ToolCallOutputItem,
     ToolsToFinalOutputFunction,
     TResponseInputItem,
+    set_default_openai_api,
+    set_default_openai_client,
+    set_tracing_disabled,
 )
 from agents.result import RunResult
+from openai import AsyncOpenAI
 from pydantic import BaseModel
 
 from api.adapters import llm_pool
@@ -30,6 +35,33 @@ logger = get_logger(__name__)
 # The data agent calling its four tools one by one, a final report and one
 # retry after a bad call.
 MAX_AGENT_TURNS = 6
+
+# The model setup_model() connected; agents are built on it.
+MODEL_NAME = ""
+
+
+def setup_model() -> str:
+    """Connect the LLM: set the SDK's default client and model; return the model."""
+    global MODEL_NAME
+    if not config.LLM_BASE_URL or not config.LLM_MODEL:
+        raise SystemExit(
+            "No config.LLM_BASE_URL/config.LLM_MODEL: copy .env.example to .env and fill it in"
+        )
+
+    client = AsyncOpenAI(
+        base_url=config.LLM_BASE_URL,
+        api_key=config.LLM_API_KEY,
+        # Retries network errors, 408, 409, 429 and 5xx with jittered backoff.
+        max_retries=2,
+        http_client=httpx2.AsyncClient(
+            trust_env=False, timeout=config.LLM_TIMEOUT_SEC
+        ),
+    )
+    set_default_openai_client(client, use_for_tracing=False)
+    set_default_openai_api("chat_completions")
+    set_tracing_disabled(True)
+    MODEL_NAME = config.LLM_MODEL
+    return config.LLM_MODEL
 
 
 @dataclass(frozen=True)
@@ -66,7 +98,7 @@ def build_agent(
         name=name,
         instructions=instructions,
         tools=tools or [],
-        model=config.MODEL_NAME,
+        model=MODEL_NAME,
         # Strict mode is too demanding for small models: plans fail validation.
         output_type=(
             AgentOutputSchema(output_type, strict_json_schema=False)

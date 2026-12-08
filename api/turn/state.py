@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from api.sessions import Session
 from core.logging import make_trace_id
 
+# For type hints only: the planner imports the workers, which import Turn
+# from here, so a regular import would be a cycle.
 if TYPE_CHECKING:
     from api.agents.planner import DroppedStep
 

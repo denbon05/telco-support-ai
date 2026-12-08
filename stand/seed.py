@@ -1,10 +1,10 @@
-"""Сид демо-данных в Postgres: пользователи, тарифы, абоненты, услуги,
-списания, база знаний (статьи + векторы из снапшота).
+"""Seed the demo data into Postgres: users, plans, subscribers, add-ons,
+charges and the knowledge base (articles with the snapshot's vectors).
 
     python -m stand.seed
 
-Пересоздаёт доменные таблицы целиком (идемпотентно): удобно и для
-первого запуска, и для `make seed` в любой момент.
+Refills the domain tables whole, so it can run again at any time: on the
+first start or as `make seed` later.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import json
 import yaml
 
 from core import db
-from core.config import ROOT
+from core.config import ROOT, USERS
 
 DEMO_FILE = ROOT / "data" / "demo.yaml"
 SNAPSHOT_FILE = ROOT / "data" / "kb" / "vectors.json"
@@ -60,7 +60,7 @@ async def seed() -> dict:
             )
 
         login_by_sub: dict[str, str] = {}
-        # все пользователи контура (включая оператора без абонентской записи)
+        # Every user, the operator without a subscriber record included.
         for user in _users():
             await cursor.execute(
                 "insert into users(login, sub, name, role, scopes)"
@@ -117,7 +117,7 @@ async def seed() -> dict:
                 ),
             )
 
-        # база знаний: статьи + векторы из снапшота
+        # The knowledge base: the articles with the snapshot's vectors.
         articles = json.loads(SNAPSHOT_FILE.read_text(encoding="utf-8"))
         for article in articles:
             await cursor.execute(
@@ -139,8 +139,6 @@ async def seed() -> dict:
 
 
 def _users() -> list[dict]:
-    from core.config import USERS
-
     return [
         {
             "login": user.login,

@@ -1,14 +1,14 @@
-"""Demo-issuer: издатель JWT для контура.
+"""The demo issuer of JWTs.
 
-Выдаёт токены, подписанные закрытым ключом (RS256), и публикует открытые
-ключи (JWKS) — всё, что проверяющим нужно для самостоятельной проверки
-подписи. Ключ можно сменить, не трогая потребителей: они перечитают JWKS.
+It issues tokens signed with a private key (RS256) and publishes the public
+keys (JWKS): all a server needs to check a signature on its own. The key can
+change without touching the servers: they fetch the JWKS again.
 
-Ограничение демо (проговариваем честно): полный OAuth 2.1 flow — consent,
-браузерные редиректы, PKCE — продуктовая аутентификация, здесь её нет.
-Backend — доверенный клиент: он просит токен для конкретного пользователя
-и конкретного MCP-сервера (параметр resource, RFC 8707). Проверяющая
-сторона — MCP-серверы — устроена как в проде.
+A limit of the demo: the full OAuth 2.1 flow (consent, browser redirects,
+PKCE) is product authentication and is not here. The backend is a trusted
+client: it asks for a token for one user and one MCP server (the `resource`
+parameter of RFC 8707, resource indicators: a token names the one server it
+is for). The checking side, the MCP servers, works as in production.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ _PUBLIC_JWK.update({"kid": KID, "alg": "RS256", "use": "sig"})
 def issue_token(
     *, resource: str, sub: str, role: str, scopes: list[str], ttl_sec: int
 ) -> tuple[str, int]:
-    """Токен под конкретный адресат: aud = resource (RFC 8707)."""
+    """Return a token for one server, its audience (aud) set to the resource."""
     now = int(time.time())
     claims = {
         "iss": ISSUER_URL,
@@ -64,10 +64,10 @@ def issue_token(
 
 
 async def token_endpoint(request: Request) -> JSONResponse:
-    """POST /token — доверенный backend просит токен для пользователя.
+    """POST /token: the trusted backend asks for a user's token.
 
     Body: {"resource": "...", "user": "anna-client", "ttl_sec": 3600}.
-    Пользователи и их роли — в таблице users (стенд, без паролей).
+    The users and their roles are in the users table (no passwords).
     """
     body = await request.json()
     user_name = body.get("user", "")
@@ -93,7 +93,7 @@ async def token_endpoint(request: Request) -> JSONResponse:
 
 
 async def jwks_endpoint(request: Request) -> JSONResponse:
-    """GET /jwks.json — публикация открытых ключей издателя."""
+    """GET /jwks.json: the issuer's public keys."""
     return JSONResponse({"keys": [_PUBLIC_JWK]})
 
 

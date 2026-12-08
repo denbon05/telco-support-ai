@@ -16,7 +16,7 @@ help:
 	@echo "make up         - everything at once: infra and five services in tmux (session telco)"
 	@echo "make down       - stop the five services and the containers"
 	@echo "make stand      - the stand: issuer, read MCP servers, mocks, web chat (:8100)"
-	@echo "make api        - backend and orchestrator (:8000)"
+	@echo "make api        - chat backend: agents, cards, SSE (:8000)"
 	@echo "make actions    - action MCP server (:8220)"
 	@echo "make pdp        - policy decision point with Dogwood policies (:9100)"
 	@echo "make guardrail  - guardrail service (:8300)"

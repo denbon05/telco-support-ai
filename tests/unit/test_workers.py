@@ -11,10 +11,12 @@ from core import config
 def find_visible_tool_names(login: str) -> frozenset[str]:
     """Return the tools a demo user's session shows its models."""
     user = config.USERS[login]
-    allowlist = permissions.allowlist_from_claims(
+    allowlist = permissions.build_allowlist(
         {"role": user.role, "scope": " ".join(user.scopes)}
     )
-    return frozenset(permissions.visible_tools(allowlist, list(ToolName)))
+    return frozenset(
+        permissions.filter_visible_tools(allowlist, list(ToolName))
+    )
 
 
 @pytest.mark.parametrize(

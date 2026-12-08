@@ -24,7 +24,7 @@ from actions.contracts import (
     PreparedAction,
     TicketResult,
 )
-from core.config import RESOURCES
+from core.config import RESOURCE_URI_BY_KEY
 from core.server_auth import build_root_metadata_routes, make_mcp_server
 
 # Every request needs a Bearer token issued for this server: the SDK checks
@@ -33,7 +33,7 @@ from core.server_auth import build_root_metadata_routes, make_mcp_server
 # prepare a card, and the business rules still answer every caller.
 actions_server = make_mcp_server(
     "actions",
-    resource=RESOURCES["actions"],
+    resource=RESOURCE_URI_BY_KEY["actions"],
     instructions=(
         "Changes to a subscriber's plan, add-ons and "
         "contacts. prepare_* tools only prepare a confirmation card; nothing "

@@ -92,7 +92,7 @@ async def migrate() -> list[str]:
 
 
 def _plain(row: tuple) -> tuple:
-    """numeric → float: значения уходят в JSON-ответы и tool-результаты."""
+    """Return the row with numerics as floats: rows go into JSON answers."""
     return tuple(
         float(value) if isinstance(value, Decimal) else value for value in row
     )

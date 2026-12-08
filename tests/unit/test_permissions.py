@@ -72,10 +72,10 @@ OLGA_CLAIMS = {
 )
 def test_claims_decide_the_visible_tools(claims, expected_tool_names):
     """The tool filter keeps the allowed names, in the order given."""
-    allowlist = permissions.allowlist_from_claims(claims)
+    allowlist = permissions.build_allowlist(claims)
 
     assert (
-        permissions.visible_tools(allowlist, list(ToolName))
+        permissions.filter_visible_tools(allowlist, list(ToolName))
         == expected_tool_names
     )
 
@@ -138,6 +138,6 @@ def test_admit_checks_the_operation_and_its_arguments(
     claims, operation, args, expected_decision
 ):
     """The call check refuses a hidden operation and a subscriber in the arguments."""
-    allowlist = permissions.allowlist_from_claims(claims)
+    allowlist = permissions.build_allowlist(claims)
 
     assert permissions.admit(allowlist, operation, args) == expected_decision

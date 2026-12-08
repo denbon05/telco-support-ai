@@ -1,9 +1,9 @@
--- Схема контура «AI-чат мобильного оператора».
--- Применяется целиком при подготовке стенда (make migrate); обратных миграций нет.
+-- The schema of the carrier's AI support chat.
+-- Applied whole by make migrate when the stand is set up; no down migrations.
 
 create extension if not exists vector;
 
--- ── Демо-пользователи контура (субъекты JWT) ─────────────────────────────
+-- ── Demo users (the JWT subjects) ────────────────────────────────────────
 create table if not exists users(
     login   text primary key,
     sub     text unique not null,
@@ -12,7 +12,7 @@ create table if not exists users(
     scopes  text[] not null
 );
 
--- ── Домен оператора: состояние моков CRM / Billing / Tickets ─────────────
+-- ── The carrier's domain: the state of the CRM, billing and ticket mocks ─
 create table if not exists plans(
     name        text primary key,
     price       int not null,
@@ -66,7 +66,7 @@ create table if not exists tickets(
     created_at timestamptz not null default now()
 );
 
--- ── База знаний: чанки + векторы (снапшот считается заранее) ─────────────
+-- ── Knowledge base: chunks and vectors (the snapshot is computed ahead) ──
 create table if not exists kb_chunks(
     id        bigserial primary key,
     source    text not null,
@@ -75,7 +75,7 @@ create table if not exists kb_chunks(
     embedding vector(768)
 );
 
--- ── Контур: карточки подтверждений, идемпотентность ─────────────────────
+-- ── Confirmation cards and idempotency ───────────────────────────────────
 create table if not exists pending_cards(
     pending_id text primary key,
     session_id text not null,
@@ -96,7 +96,7 @@ create table if not exists idempotency(
     created_at timestamptz not null default now()
 );
 
--- ── Журналы: аудит, LLM-вызовы, tool-вызовы, решения политики ────────────
+-- ── Journals: audit, LLM calls, tool calls, policy decisions ─────────────
 create table if not exists audit_log(
     id              bigserial primary key,
     ts              timestamptz not null default now(),

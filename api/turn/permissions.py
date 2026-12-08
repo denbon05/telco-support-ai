@@ -50,8 +50,7 @@ class Decision:
     reason: str = ""
 
 
-# POST-QA: rename to build_allowlist.
-def allowlist_from_claims(claims: Mapping[str, Any]) -> Allowlist:
+def build_allowlist(claims: Mapping[str, Any]) -> Allowlist:
     """Return the operations the token's role and scope allow."""
     role = claims.get("role", "")
     # An unknown role may call nothing.
@@ -63,8 +62,9 @@ def allowlist_from_claims(claims: Mapping[str, Any]) -> Allowlist:
     return role_ops
 
 
-# POST-QA: rename to filter_visible_tools.
-def visible_tools(allowlist: Allowlist, tool_names: Iterable[str]) -> list[str]:
+def filter_visible_tools(
+    allowlist: Allowlist, tool_names: Iterable[str]
+) -> list[str]:
     """Return the tool names in the allowlist, in their order."""
     return [tool_name for tool_name in tool_names if tool_name in allowlist]
 

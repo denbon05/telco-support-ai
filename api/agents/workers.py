@@ -1,8 +1,8 @@
 """Worker agents of a session: narrow tool sets from its MCP pool.
 
 The assistant is built from narrow specialists instead of one agent with every
-tool. Which agent runs is decided by the orchestrator from the plan, never by
-the agents.
+tool. Which agent runs is decided by the turn's code (api/turn/run.py) from the
+plan, never by the agents.
 """
 
 from __future__ import annotations

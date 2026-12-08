@@ -91,10 +91,9 @@ async def call_execute_action(
 ) -> ExecutionResult:
     """Call the action server to execute the card."""
     execution_answer = await session.mcp.call(
-        # The key of the server that hosts the tool: here "actions".
-        session.mcp.resource_of(ToolName.EXECUTE_ACTION),
-        ToolName.EXECUTE_ACTION,
-        {
+        resource_key=session.mcp.get_resource_key(ToolName.EXECUTE_ACTION),
+        tool_name=ToolName.EXECUTE_ACTION,
+        args={
             "action": card.action,
             "details_json": json.dumps(card.details, ensure_ascii=False),
             "pending_id": card.pending_id,
@@ -102,12 +101,11 @@ async def call_execute_action(
         },
     )
     # An answer that breaks the contract raises here, before idempotency
-    # could store it, and execute_pending treats it as a failed call.
+    # could store it, and execute_confirmed_card treats it as a failed call.
     return parse_execution_result(execution_answer)
 
 
-# POST-QA: rename to execute_confirmed_card.
-async def execute_pending(turn: Turn, card: Card) -> str:
+async def execute_confirmed_card(turn: Turn, card: Card) -> str:
     """Execute a confirmed card at most once and return the reply."""
     idempotency_key = build_idempotency_key(card)
     # idempotency.execute calls the action server only if the key has no
@@ -207,7 +205,7 @@ async def confirm_and_execute(turn: Turn, card: Card) -> str:
         decision = await pep.execute(card, guard_ok=turn.guard_ok)
     if not decision.allowed:
         return await refuse_confirmation(turn, card, decision.reason)
-    return await execute_pending(turn, card)
+    return await execute_confirmed_card(turn, card)
 
 
 def format_attempt(entry: dict) -> str:
@@ -237,10 +235,9 @@ async def escalate_card(turn: Turn, card: Card) -> str:
     # The ticket's note lists the card's rows, so the operator sees what was
     # offered, and what happened when the subscriber confirmed it.
     ticket_answer = await turn.session.mcp.call(
-        # The key of the server that hosts the tool: here "actions".
-        turn.session.mcp.resource_of(ToolName.CREATE_TICKET),
-        ToolName.CREATE_TICKET,
-        {
+        resource_key=turn.session.mcp.get_resource_key(ToolName.CREATE_TICKET),
+        tool_name=ToolName.CREATE_TICKET,
+        args={
             "subject": TICKET_SUBJECTS.get(card.action, card.action),
             "note": await build_ticket_note(card),
         },

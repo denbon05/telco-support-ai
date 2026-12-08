@@ -1,13 +1,14 @@
-"""MCP CRM: карточка абонента и тарифы (готовый read-сервер стенда).
+"""The CRM MCP server: a subscriber's profile and the plans, read only.
 
-Ключевой приём сервера: субъект операции читается из проверенного токена
-вызова (get_access_token() → subject/claims), а не из аргументов.
-Идентификатора пользователя нет в контракте инструментов — подменить
-нечего, поле отсутствует: структурная защита от IDOR.
+The subject of a call comes from the call's verified token
+(get_access_token() → subject and claims), never from its arguments. No
+tool takes a user id, so there is nothing to swap: a structural defense
+against IDOR (insecure direct object reference, reaching another user's
+record by changing an id in a request).
 
-Инструмент оператора (get_subscriber_overview) — единственное место, где
-чужой идентификатор легитимен: он доступен только роли operator, и это
-проверяет сервер по role из claims.
+The operator's tool (get_subscriber_overview) is the only place where
+another subscriber's id is legitimate: only the operator role may call it,
+and the server checks the role in the claims.
 """
 
 from __future__ import annotations
@@ -15,15 +16,15 @@ from __future__ import annotations
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.shared.exceptions import MCPError
 
-from core.config import RESOURCES
+from core.config import RESOURCE_URI_BY_KEY
 from core.server_auth import make_mcp_server
 from stand import store
 
-FORBIDDEN_CODE = -32003  # прикладной код стенда: роль не подходит
+FORBIDDEN_CODE = -32003  # the stand's own code: the role doesn't fit
 
 crm = make_mcp_server(
     "crm",
-    resource=RESOURCES["crm"],
+    resource=RESOURCE_URI_BY_KEY["crm"],
     instructions=(
         "The subscriber's profile and plans. The token of the call names the "
         "subscriber."

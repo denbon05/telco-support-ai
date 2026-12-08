@@ -9,6 +9,9 @@ from collections.abc import Callable, Iterator
 import httpx2
 import pytest
 
+from api.adapters.pep import Pep
+from api.adapters.tokens import Tokens
+from api.repositories.cards import build_new_card, store_card
 from core import config, db
 from tests.e2e.clients import build_http_client, reset_mocks
 
@@ -65,12 +68,7 @@ async def prepare_card_like_the_app(
 ) -> str:
     """Create, allow and store a pending card; return its pending id."""
     # Only the agents create cards, and the suite runs without a model, so
-    # this setup uses the app's own code the way the app does. The imports
-    # stay here, so a change inside the app can break only this setup.
-    from api.adapters.pep import Pep
-    from api.adapters.tokens import Tokens
-    from api.repositories.cards import build_new_card, store_card
-
+    # this setup uses the app's own code the way the app does.
     tokens = Tokens(login)
     claims = await tokens.claims()
     card = build_new_card(

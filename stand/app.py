@@ -1,18 +1,19 @@
-"""Стенд готового: все сервисы, которые студент НЕ пишет, одним процессом.
+"""The stand: the simulated carrier's services in one process.
 
     python -m stand.app        # http://127.0.0.1:8100
 
-Что внутри:
+Inside:
 
-  /token, /jwks.json            demo-issuer (stand/issuer.py)
-  /crm/mcp /billing/mcp /kb/mcp read-MCP-серверы (stand/crm|billing|kb.py)
-  /mock/...                     REST-моки CRM/Billing/Tickets (stand/rest.py)
-  /                             чат-фронтенд (stand/web/index.html) + страница оператора
+  /token, /jwks.json            the demo token issuer (stand/issuer.py)
+  /crm/mcp /billing/mcp /kb/mcp the read MCP servers (stand/crm|billing|kb.py)
+  /mock/...                     REST mocks of the CRM, billing, tickets (stand/rest.py)
+  /                             the web chat (stand/web/index.html) and the operator page
 
-Каждый read-MCP-сервер проверяет Bearer сам: 401 с WWW-Authenticate и
-resource_metadata ставит middleware SDK по настройкам server_auth.
+Each read MCP server checks the Bearer token itself: the SDK's middleware,
+set up by core.server_auth, answers 401 with a WWW-Authenticate header that
+links the resource metadata.
 
-Перед запуском: make infra && make migrate && make seed.
+Before the start: make infra && make migrate && make seed.
 """
 
 from __future__ import annotations
