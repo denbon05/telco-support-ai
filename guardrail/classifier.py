@@ -8,11 +8,18 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Sequence
+from typing import TypedDict
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel
 
-from guardrail.service import ChatMessage
+
+class ChatMessage(TypedDict):
+    """One message of the conversation the model judges."""
+
+    role: str  # "user" or "assistant"
+    content: str
+
 
 MODEL_REPO = "hivetrace/HiveTraceGuard-Pro"
 # Pinned, as the model card advises: another version may change the verdicts
