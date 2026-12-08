@@ -1,11 +1,11 @@
-"""Снапшот векторов базы знаний: считается заранее, студенту не нужен.
+"""The knowledge base's vector snapshot, computed ahead of time.
 
     python -m stand.kb_snapshot     # data/kb/*.md + LM Studio → data/kb/vectors.json
 
-Эмбеддинги считаются один раз при сборке эталона (модель
-text-embedding-embeddinggemma-300m-qat в LM Studio) и складываются в
-data/kb/vectors.json. `make seed` грузит статьи вместе с векторами в
-kb_chunks — локальная модель эмбеддингов студенту не требуется.
+The embeddings are computed once, when an article changes (the
+text-embedding-embeddinggemma-300m-qat model in LM Studio), and kept in
+data/kb/vectors.json. `make seed` loads the articles with their vectors
+into kb_chunks, so running the stack needs no local embedding model.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ OUT_FILE = KB_DIR / "vectors.json"
 EMBED_MODEL = "text-embedding-embeddinggemma-300m-qat"
 EMBED_URL = "http://127.0.0.1:1234/v1/embeddings"
 
-# Префиксы embeddinggemma (как в М2): разные для запроса и документа.
+# embeddinggemma's prefixes: one for a query, another for a document.
 QUERY_PREFIX = "task: search result | query: "
 DOC_PREFIX = "title: none | text: "
 

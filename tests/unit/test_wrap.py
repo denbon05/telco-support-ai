@@ -47,23 +47,24 @@ class StubMcpPool:
         self.result_by_tool = result_by_tool
         self.call_arguments: list[dict] = []
 
-    def tool_names(self) -> list[str]:
+    def list_tool_names(self) -> list[str]:
         return sorted(self.schema_by_tool)
 
-    def tool_schema(self, name: str) -> dict:
-        return self.schema_by_tool[name]
+    def get_tool_schema(self, tool_name: str) -> dict:
+        return self.schema_by_tool[tool_name]
 
-    def tool_description(self, name: str) -> str:
-        return name
+    def get_tool_description(self, tool_name: str) -> str:
+        return tool_name
 
-    def resource_of(self, _name: str) -> str:
+    def get_resource_key(self, _tool_name: str) -> str:
         return "actions"
 
     async def call(
-        self, _resource_key: str, name: str, arguments: dict
+        self, *, resource_key: str, tool_name: str, args: dict
     ) -> dict:
-        self.call_arguments.append(arguments)
-        return self.result_by_tool.get(name, {})
+        del resource_key  # every stub tool answers alike
+        self.call_arguments.append(args)
+        return self.result_by_tool.get(tool_name, {})
 
 
 class StubPep(Pep):

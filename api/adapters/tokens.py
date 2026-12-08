@@ -1,14 +1,14 @@
-"""Токены сессии: по одному на каждый MCP-сервер (resource), с перевыпуском.
+"""A session's tokens: one per MCP server (resource), issued anew on demand.
 
-Один токен на все серверы нарушал бы привязку к адресату (RFC 8707):
-клиент не должен отправлять серверу чужие для него токены, сервер
-обязан такие отвергать. Поэтому на сессию — по токену на каждый ресурс;
-TTL у всех один, жизнь токена — жизнь сессии.
+RFC 8707 (resource indicators): a token names the one server it is for. A
+client must not send a server a token meant for another, and the server
+must refuse one. So a session holds a token for each resource; they share a
+lifetime, the session's.
 
-Токен истёк к середине диалога → следующий запрос получает 401 →
-клиент перевыпускает токен у издателя и повторяет; пользователь
-ничего не замечает. force_short() — стендовая команда для демо:
-перевыпускает все токены с TTL 1 секунда.
+When a token expires mid-dialog, the next call gets a 401, the client gets a
+new token from the issuer and retries; the subscriber notices nothing.
+force_short() is a stand command for the demo: it reissues every token with
+a one-second lifetime.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from core import config
 
 
 class Tokens:
-    """Кэш токенов сессии: resource_key → access token."""
+    """A session's token cache: resource key → access token."""
 
     def __init__(self, user_name: str) -> None:
         self.user_name = user_name
@@ -28,31 +28,31 @@ class Tokens:
         self._claims: dict[str, dict] = {}
 
     async def claims(self, resource_key: str = "crm") -> dict:
-        """Claims токена сессии — из них собран allowlist."""
+        """Return the claims of the session's token for a server."""
         if resource_key not in self._claims:
             await self.get(resource_key)
         return self._claims[resource_key]
 
     async def get(self, resource_key: str) -> str:
-        """Токен для конкретного сервера; выпускается при первом запросе."""
+        """Return the token for one server, issued on the first request."""
         if resource_key not in self._tokens:
             await self._request(resource_key, ttl_sec=config.TOKEN_TTL_SEC)
         return self._tokens[resource_key]
 
     async def refresh(self, resource_key: str) -> str:
-        """Перевыпуск после 401: старый токен больше не используется."""
+        """Issue the token anew after a 401; the old one is never used again."""
         self._tokens.pop(resource_key, None)
         self._claims.pop(resource_key, None)
         token = await self.get(resource_key)
         return token
 
     async def force_short(self) -> None:
-        """Стенд: заменить все токены на истекающие через секунду."""
+        """Reissue every token with a one-second lifetime: a stand command."""
         for key in list(self._tokens):
             await self._request(key, ttl_sec=1)
 
     async def _request(self, resource_key: str, ttl_sec: int) -> None:
-        resource = config.RESOURCES[resource_key]
+        resource = config.RESOURCE_URI_BY_KEY[resource_key]
         async with httpx2.AsyncClient(trust_env=False, timeout=10) as client:
             response = await client.post(
                 f"{config.ISSUER_URL}/token",

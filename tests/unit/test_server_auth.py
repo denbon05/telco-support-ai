@@ -37,7 +37,7 @@ def test_metadata_is_served_where_the_401_link_points(
     build_app: Callable[[], Starlette], resource_key: str
 ):
     """The link's path gives the same metadata as the MCP app's own route."""
-    resource = config.RESOURCES[resource_key]
+    resource = config.RESOURCE_URI_BY_KEY[resource_key]
     # The path a 401 answer's resource_metadata link names.
     link_path = urlparse(
         str(build_resource_metadata_url(AnyHttpUrl(resource)))

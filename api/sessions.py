@@ -1,8 +1,9 @@
-"""Сессии чата: identity, соединения с MCP, история планировщика.
+"""Chat sessions: the user's identity, MCP connections, the planner's history.
 
-Одна сессия = один пользователь чата. При открытии сессии backend —
-доверенный клиент — выпускает у издателя токены для всех MCP-серверов
-(по одному на resource, RFC 8707) и держит открытые соединения.
+A session belongs to one chat user. When it opens, the backend, a trusted
+client, gets tokens from the issuer for every MCP server and keeps the
+connections open. A token per server: RFC 8707 (resource indicators) makes
+a token name the one server it is for.
 """
 
 from __future__ import annotations
@@ -58,7 +59,9 @@ class Session:
 
     def list_visible_tools(self) -> list[str]:
         """Return the tools of the session's servers its models may see."""
-        return permissions.visible_tools(self.allowlist, self.mcp.tool_names())
+        return permissions.filter_visible_tools(
+            self.allowlist, self.mcp.list_tool_names()
+        )
 
     def remember_turn(self, message: str, reply: str) -> None:
         self.planner_messages.extend(
@@ -111,7 +114,7 @@ async def open_session(login: str) -> Session:
     # The pool holds a token for each server by now, and every token carries
     # the same role and scope, so the default one will do.
     claims = await tokens.claims()
-    allowlist = permissions.allowlist_from_claims(claims)
+    allowlist = permissions.build_allowlist(claims)
 
     session_id = new_session_id()
     session = Session(

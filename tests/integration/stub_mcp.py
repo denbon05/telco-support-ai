@@ -7,7 +7,7 @@ from core import config
 from tests.integration.stub_pep import StubPep
 
 # What anna's token allows: the claims the issuer puts in it.
-ANNA_ALLOWLIST = permissions.allowlist_from_claims(
+ANNA_ALLOWLIST = permissions.build_allowlist(
     {"role": "client", "scope": "plans:read plans:write charges:read"}
 )
 
@@ -23,21 +23,22 @@ class StubMcpPool:
         # Every call in order: the tool's name and its arguments.
         self.tool_calls: list[tuple[str, dict]] = []
 
-    def resource_of(self, _tool_name: str) -> str:
+    def get_resource_key(self, _tool_name: str) -> str:
         # Every tool these tests call lives on the action server.
         return "actions"
 
-    def tool_schema(self, _tool_name: str) -> dict:
+    def get_tool_schema(self, _tool_name: str) -> dict:
         # Only the model reads the schema, and these tests have no model.
         return {"type": "object", "properties": {}}
 
-    def tool_description(self, tool_name: str) -> str:
+    def get_tool_description(self, tool_name: str) -> str:
         return tool_name
 
     async def call(
-        self, _resource_key: str, tool_name: str, arguments: dict
+        self, *, resource_key: str, tool_name: str, args: dict
     ) -> dict:
-        self.tool_calls.append((tool_name, arguments))
+        del resource_key  # every tool these tests call is on one server
+        self.tool_calls.append((tool_name, args))
         tool_result = self.result_by_tool[tool_name]
         if isinstance(tool_result, Exception):
             raise tool_result

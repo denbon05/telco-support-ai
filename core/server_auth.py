@@ -1,40 +1,39 @@
-"""Проверка токенов на MCP-сервере: сервер не доверяет вызывающему.
+"""Token checks on an MCP server: the server doesn't trust its caller.
 
-Каждый MCP-сервер контура — OAuth 2.1 resource server: входящий Bearer
-проверяется самим сервером — подпись по открытому ключу издателя (JWKS),
-издатель (iss) и адресат (aud) должны быть своими, срок (exp) — живым.
-Неверная подпись, чужой издатель, токен не для этого сервера, истёкший
-срок — 401, вызов не обслуживается.
+Each MCP server in the stack is an OAuth 2.1 resource server: it checks the
+incoming Bearer token itself. The signature must match the issuer's public
+key (JWKS), the issuer (iss) and audience (aud) must be its own, and the
+token must not have expired (exp). A bad signature, another issuer, a token
+for another server or an expired one gets a 401, and the call doesn't run.
 
-Кэш открытых ключей (JwkCache) забирает ключи из публикации издателя и
-обновляет их при незнакомом kid — так смена ключа издателем не требует
-перезапуска потребителей. Запрос идёт мимо системного прокси.
+The key cache (JwkCache) fetches the keys the issuer publishes and fetches
+them again for an unknown key id (kid), so the issuer can change its key
+without restarting the servers. The fetch bypasses any system proxy.
 """
 
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING
 
 import httpx2
 import jwt
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from jwt.algorithms import RSAAlgorithm
+from mcp.server import MCPServer
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.routes import create_protected_resource_routes
+from mcp.server.auth.settings import AuthSettings
+from pydantic import AnyHttpUrl
 from starlette.routing import Route
 
 from core.config import ISSUER_URL
 from core.logging import get_logger
 
-if TYPE_CHECKING:
-    from mcp.server import MCPServer
-
 logger = get_logger(__name__)
 
 
 class JwkCache:
-    """Открытые ключи издателя: забрать, закэшировать, обновить при смене."""
+    """The issuer's public keys: fetched, cached and fetched again on a change."""
 
     def __init__(self, jwks_url: str) -> None:
         self.jwks_url = jwks_url
@@ -57,19 +56,19 @@ class JwkCache:
     async def get(self, kid: str | None) -> dict:
         if not self._keys or (kid and kid not in self._keys):
             await self._fetch()
-        if kid is None and len(self._keys) == 1:  # токен без kid, ключ один
+        # A token without a kid can only mean the issuer's single key.
+        if kid is None and len(self._keys) == 1:
             return next(iter(self._keys.values()))
-        return (
-            self._keys.get(kid, {}) if kid else {}
-        )  # {} → подпись не проверить → 401
+        # An empty key can't check the signature, so the call gets a 401.
+        return self._keys.get(kid, {}) if kid else {}
 
 
 class JwtVerifier(TokenVerifier):
-    """TokenVerifier для MCP-сервера: aud и iss — только свои.
+    """A token verifier for an MCP server: only its own audience and issuer.
 
-    Возвращает AccessToken, в котором claims токена доезжают до кода
-    инструмента (get_access_token()) — субъект читается из проверенного
-    токена вызова, а не из аргументов.
+    The AccessToken it returns carries the token's claims to the tool's code
+    (get_access_token()), so a tool reads the subject from the call's
+    verified token, never from its arguments.
     """
 
     def __init__(self, resource: str) -> None:
@@ -77,10 +76,11 @@ class JwtVerifier(TokenVerifier):
         self.jwks = JwkCache(f"{ISSUER_URL}/jwks.json")
 
     async def verify_bearer(self, token: str) -> dict | None:
-        """Проверка одного Bearer-токена → claims или None.
+        """Return the claims of a valid Bearer token, or None.
 
-        Четыре проверки: подпись по ключу из JWKS, издатель, адресат, срок.
-        Любая не сошлась — None (SDK ответит 401 с resource_metadata).
+        Four checks: the signature against the JWKS key, the issuer, the
+        audience and the expiry. If any fails, the SDK answers 401 with a
+        link to the resource metadata.
         """
         try:
             header = jwt.get_unverified_header(token)
@@ -106,7 +106,7 @@ class JwtVerifier(TokenVerifier):
                 issuer=ISSUER_URL,
             )
         except (jwt.PyJWTError, httpx2.HTTPError) as error:
-            # кривой токен или недоступна публикация ключей — вызов не обслуживается
+            # A malformed token or unreachable keys: the call doesn't run.
             logger.warning("token_rejected", reason=type(error).__name__)
             return None
         logger.debug(
@@ -130,17 +130,14 @@ class JwtVerifier(TokenVerifier):
 
 
 def make_mcp_server(name: str, *, resource: str, instructions: str = ""):
-    """MCPServer с включённой авторизацией: resource server по спецификации.
+    """Return an MCP server that checks tokens, a resource server per the spec.
 
-    SDK по этим настройкам сам ставит middleware: проверка Bearer в каждом
-    запросе, привязка токена к адресату (validate_token_resource), 401 с
-    WWW-Authenticate resource_metadata, метаданные защищённого ресурса
-    (RFC 9728).
+    From these settings the SDK adds the middleware itself: a Bearer check on
+    every request, the token's audience bound to this server
+    (validate_token_resource), a 401 whose WWW-Authenticate header links the
+    resource metadata, and that metadata. RFC 9728 (protected resource
+    metadata): a server publishes which issuer its tokens must come from.
     """
-    from mcp.server import MCPServer
-    from mcp.server.auth.settings import AuthSettings
-    from pydantic import AnyHttpUrl
-
     server = MCPServer(
         name=name,
         instructions=instructions or None,

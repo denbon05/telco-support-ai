@@ -31,7 +31,7 @@ def test_issuer_token_verifies_with_its_published_keys():
         token,
         signing_key.key,
         algorithms=["RS256"],
-        audience=config.RESOURCES["crm"],
+        audience=config.RESOURCE_URI_BY_KEY["crm"],
         issuer=config.ISSUER_URL,
     )
 

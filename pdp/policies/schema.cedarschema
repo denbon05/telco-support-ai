@@ -1,18 +1,18 @@
-// Cedar action schema: write-путь агента мобильного оператора.
+// Cedar action schema: the write path of the carrier's support agent.
 //
-// Субъектные факты (sub, role, scopes) едут в context.input: PyO3-биндинг
-// dogwood-py не передаёт атрибуты entity, поэтому PDP собирает input сам —
-// вместе с данными вызова. pending_id карточке присваивается до запроса
-// prepare: так событие подготовки несёт идентификатор, и «да» биндится
-// политикой к конкретной карточке. Типы — закрытые записи: лишних ключей
-// в контракте нет; identity-ключи (user_id/sub/...) отлавливает guard
-// в политике (и сервис — синтезом reason).
+// The subject's facts (sub, role, scopes) travel in context.input: the
+// dogwood-py PyO3 binding doesn't pass entity attributes, so the PDP builds
+// the input itself, together with the call's data. A card gets its
+// pending_id before the Prepare request, so the Prepare event carries the id
+// and the policy binds a "yes" to that one card. The types are closed
+// records with no extra keys; identity keys (user_id, sub, ...) are caught by
+// a check in the policy (and the service names them in a Deny's reason).
 namespace Tel {
     type WriteInput = {
-        action: String,       // какое действие: plan_change | addon_toggle | contacts_update
-        pending_id: String,   // идентификатор карточки подтверждения
-        details: String,      // аргументы действия — JSON-строка (для политики непрозрачны)
-        guard_ok: Bool,    // verdikt guardrail-сервиса на этом ходу (fail-closed: false)
+        action: String,       // plan_change | addon_toggle | contacts_update
+        pending_id: String,   // the confirmation card's id
+        details: String,      // the action's arguments, JSON opaque to the policy
+        guard_ok: Bool,       // whether the guardrail answered on this turn
         sub: String,
         role: String,
         scopes: Set<String>,
@@ -23,17 +23,16 @@ namespace Tel {
     entity OAuthUser;
     entity Gateway;
 
-    // Подготовка карточки действия (ничего не исполняет).
+    // Preparing an action card (executes nothing).
     action "Prepare" appliesTo {
         principal: [OAuthUser],
         resource: [Gateway],
         context: { input: WriteInput }
     };
 
-    // Синтетическое действие: «да» пользователя по конкретной карточке.
-    // Разрешается, только если та же карточка была недавно подготовлена
-    // (см. cards.dw); само по себе ничего не исполняет — но его событие
-    // открывает путь к Execute.
+    // A synthetic action: the user's "yes" to one card. Allowed only if the
+    // same card was prepared recently (see cards.dw). It executes nothing
+    // itself, but its event opens the way to Execute.
     action "ConfirmCard" appliesTo {
         principal: [OAuthUser],
         resource: [Gateway],

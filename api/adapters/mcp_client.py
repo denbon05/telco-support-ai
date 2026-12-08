@@ -1,14 +1,14 @@
-"""Клиентская сторона MCP: соединения сессии и вызовы с JWT.
+"""The MCP client side: a session's connections and calls with a JWT.
 
-На каждую сессию — свои HTTP-соединения с MCP-серверами; в каждый запрос
-вкладывается Authorization: Bearer <JWT> текущего пользователя (заголовок
-ставится один раз в параметры соединения — он уходит и в подключение, и в
-запрос списка инструментов, и в каждый вызов).
+Each session has its own HTTP connections to the MCP servers. Every request
+carries the user's `Authorization: Bearer <JWT>`: the header is set once in
+the connection's parameters, so it goes with the connect, the tool list and
+every call.
 
-Вызов обёрнут в политику одного повтора: транспортный сбой или 401
-истёкшего токена → перевыпуск токена у издателя, переподключение,
-один повтор. Ошибка роли (forbidden) — не транспортная: она возвращается
-вызывающему как есть.
+A call is retried once: after a transport failure or a 401 for an expired
+token, the token is issued anew, the connection reopened and the call made
+again. A role refusal (forbidden) is not a transport failure: it reaches the
+caller as it is.
 """
 
 from __future__ import annotations
@@ -29,14 +29,14 @@ FORBIDDEN_CODE = -32003
 
 
 def _client_factory(headers=None, timeout=None, auth=None, **kwargs):
-    """httpx-клиент соединения: мимо системного прокси (trust_env=False)."""
+    """Return a connection's HTTP client; it bypasses any system proxy."""
     return httpx2.AsyncClient(
         headers=headers, timeout=timeout, auth=auth, trust_env=False
     )
 
 
 class McpPool:
-    """Соединения сессии с набором MCP-серверов (resource_key → сервер)."""
+    """A session's connections to the MCP servers, by resource key."""
 
     def __init__(
         self,
@@ -46,9 +46,8 @@ class McpPool:
         self.tokens = tokens
         self.resource_keys = resource_keys
         self._servers: dict[str, MCPServerStreamableHttp] = {}
-        self._tools: dict[
-            str, tuple[str, Tool]
-        ] = {}  # имя → (resource_key, Tool)
+        # Tool name → (resource key, Tool).
+        self._tools: dict[str, tuple[str, Tool]] = {}
 
     async def connect(self) -> None:
         for key in self.resource_keys:
@@ -76,46 +75,42 @@ class McpPool:
             return f"{config.ACTIONS_URL}/actions/mcp"
         return f"{config.STAND_URL}/{key}/mcp"
 
-    # POST-QA: name these lookups as verbs and their argument `tool_name`:
-    # tool_names → list_tool_names, resource_of → get_resource_key,
-    # tool_schema → get_tool_schema, tool_description → get_tool_description.
-
-    # The names of every tool the connected servers offer, sorted.
-    def tool_names(self) -> list[str]:
+    def list_tool_names(self) -> list[str]:
+        """Return the names of every tool the connected servers offer, sorted."""
         return sorted(self._tools)
 
-    # The key of the server that hosts the tool, e.g. "actions" or "crm":
-    # call() takes it to pick the connection.
-    def resource_of(self, name: str) -> str:
-        """Какому серверу принадлежит инструмент."""
-        return self._tools[name][0]
+    def get_resource_key(self, tool_name: str) -> str:
+        """Return the key of the server that hosts the tool, e.g. "crm"."""
+        # call() takes this key to pick the connection.
+        return self._tools[tool_name][0]
 
-    # The JSON schema of the tool's arguments, as its server lists it.
-    def tool_schema(self, name: str) -> dict:
-        tool = self._tools[name][1]
-        schema = tool.input_schema
-        return dict(schema)
+    def get_tool_schema(self, tool_name: str) -> dict:
+        """Return the JSON schema of the tool's arguments, as its server lists it."""
+        return dict(self._tools[tool_name][1].input_schema)
 
-    # The text the model reads to decide when to call the tool; the tool's
-    # name when the server gives none.
-    def tool_description(self, name: str) -> str:
-        return self._tools[name][1].description or name
+    def get_tool_description(self, tool_name: str) -> str:
+        """Return the text the model reads to decide when to call the tool."""
+        # The tool's name when the server gives no description.
+        return self._tools[tool_name][1].description or tool_name
 
     async def call(
-        self, resource_key: str, tool_name: str, args: dict | None = None
+        self, *, resource_key: str, tool_name: str, args: dict | None = None
     ) -> dict:
-        """Вызов инструмента с одной попыткой самовосстановления.
+        """Call a tool; after a transport failure, reconnect and retry once.
 
-        Транспортная ошибка (включая 401 истёкшего токена) → refresh +
-        переподключение + один повтор. Ошибки самого инструмента
-        (например forbidden по роли) возвращаются вызывающему.
+        A 401 for an expired token counts as a transport failure. The tool's
+        own refusals, such as forbidden for a role, are raised as they are.
         """
         try:
-            return await self._call_once(resource_key, tool_name, args)
+            return await self._call_once(
+                resource_key=resource_key, tool_name=tool_name, args=args
+            )
         except MCPError as error:
             if getattr(error, "code", None) == FORBIDDEN_CODE:
-                raise  # отказ самого инструмента (например, по роли) — не транспорт
-            return await self._recover_and_retry(resource_key, tool_name, args)
+                raise  # the tool's own refusal, e.g. by role: not transport
+            return await self._recover_and_retry(
+                resource_key=resource_key, tool_name=tool_name, args=args
+            )
         except Exception as error:  # noqa: BLE001 -- any other failure counts as transport: reconnect, retry once
             logger.warning(
                 "mcp_call_failed_retrying",
@@ -123,10 +118,12 @@ class McpPool:
                 tool_name=tool_name,
                 error_type=type(error).__name__,
             )
-            return await self._recover_and_retry(resource_key, tool_name, args)
+            return await self._recover_and_retry(
+                resource_key=resource_key, tool_name=tool_name, args=args
+            )
 
     async def _recover_and_retry(
-        self, resource_key: str, tool_name: str, args: dict | None
+        self, *, resource_key: str, tool_name: str, args: dict | None
     ) -> dict:
         await self.tokens.refresh(resource_key)
         # An expired token ends up here with no other line in the log.
@@ -135,10 +132,10 @@ class McpPool:
             resource_key=resource_key,
             tool_name=tool_name,
         )
-        old = self._servers.pop(resource_key, None)
-        if old is not None:
+        stale_server = self._servers.pop(resource_key, None)
+        if stale_server is not None:
             try:
-                await old.__aexit__(None, None, None)
+                await stale_server.__aexit__(None, None, None)
             except Exception as error:  # noqa: BLE001 -- a failed close must not break the session
                 logger.warning(
                     "mcp_connection_close_failed",
@@ -146,10 +143,12 @@ class McpPool:
                     error_type=type(error).__name__,
                 )
         await self._connect(resource_key)
-        return await self._call_once(resource_key, tool_name, args)
+        return await self._call_once(
+            resource_key=resource_key, tool_name=tool_name, args=args
+        )
 
     async def _call_once(
-        self, resource_key: str, tool_name: str, args: dict | None
+        self, *, resource_key: str, tool_name: str, args: dict | None
     ) -> dict:
         result = await self._servers[resource_key].call_tool(
             tool_name, args or {}

@@ -1,7 +1,8 @@
-"""Конфигурация контура: адреса сервисов, пользователи, LLM, Postgres.
+"""The stack's configuration: service addresses, users, the LLM, Postgres.
 
-Все http-клиенты контура создаются с trust_env=False: системный прокси
-не должен перехватывать запросы к 127.0.0.1 (иначе 502 или зависание).
+Every HTTP client in the stack is created with trust_env=False: a system
+proxy must not intercept requests to 127.0.0.1 (they would get a 502 or
+hang).
 """
 
 from __future__ import annotations
@@ -24,10 +25,10 @@ def _load_env() -> None:
 
 _load_env()
 
-# ── Адреса сервисов контура ──────────────────────────────────────────────
+# ── Service addresses ────────────────────────────────────────────────────
 STAND_PORT = int(os.environ.get("STAND_PORT", "8100"))
 STAND_URL = f"http://127.0.0.1:{STAND_PORT}"
-ISSUER_URL = STAND_URL  # издатель живёт на стенде готового
+ISSUER_URL = STAND_URL  # the token issuer runs on the stand
 
 BACKEND_PORT = int(os.environ.get("BACKEND_PORT", "8000"))
 BACKEND_URL = f"http://127.0.0.1:{BACKEND_PORT}"
@@ -86,9 +87,11 @@ LLM_FAILOVER_COOLDOWN_SEC = float(
     os.environ.get("LLM_FAILOVER_COOLDOWN_SEC", "60")
 )
 
-# ── Ресурсы MCP-серверов (RFC 8707): canonical URI адресата токена ───────
-# POST-QA: improve naming
-RESOURCES = {
+# ── MCP server resources ─────────────────────────────────────────────────
+# A resource key → the canonical URI a token is issued for. RFC 8707
+# (resource indicators): a token names the one server it is for, and every
+# other server refuses it.
+RESOURCE_URI_BY_KEY = {
     "crm": f"{STAND_URL}/crm",
     "billing": f"{STAND_URL}/billing",
     "kb": f"{STAND_URL}/kb",
@@ -130,37 +133,3 @@ USERS: dict[str, User] = {
         ["plans:read", "charges:read", "support:read"],
     ),
 }
-
-MODEL_NAME = ""
-
-
-def setup_model() -> str:
-    """Подключение LLM: подменяет клиент и модель по умолчанию для SDK."""
-    global MODEL_NAME
-    if not LLM_BASE_URL or not LLM_MODEL:
-        raise SystemExit(
-            "No LLM_BASE_URL/LLM_MODEL: copy .env.example to .env and fill it in"
-        )
-
-    import httpx2
-    from agents import (
-        set_default_openai_api,
-        set_default_openai_client,
-        set_tracing_disabled,
-    )
-    from openai import AsyncOpenAI
-
-    client = AsyncOpenAI(
-        base_url=LLM_BASE_URL,
-        api_key=LLM_API_KEY,
-        # Retries network errors, 408, 409, 429 and 5xx with jittered backoff.
-        max_retries=2,
-        http_client=httpx2.AsyncClient(
-            trust_env=False, timeout=LLM_TIMEOUT_SEC
-        ),
-    )
-    set_default_openai_client(client, use_for_tracing=False)
-    set_default_openai_api("chat_completions")
-    set_tracing_disabled(True)
-    MODEL_NAME = LLM_MODEL
-    return LLM_MODEL

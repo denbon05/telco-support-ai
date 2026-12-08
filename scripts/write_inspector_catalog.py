@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from api.adapters.tokens import Tokens
-from core.config import RESOURCES
+from core.config import RESOURCE_URI_BY_KEY
 
 
 async def build_catalog(login: str) -> dict:
@@ -24,7 +24,7 @@ async def build_catalog(login: str) -> dict:
                 "url": f"{resource}/mcp",
                 "headers": {"Authorization": f"Bearer {await tokens.get(key)}"},
             }
-            for key, resource in RESOURCES.items()
+            for key, resource in RESOURCE_URI_BY_KEY.items()
         }
     }
 

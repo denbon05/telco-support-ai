@@ -1,8 +1,8 @@
-"""Состояние моков бизнес-систем: SQL-слой поверх Postgres.
+"""The state of the business system mocks: an SQL layer over Postgres.
 
-В проде это CRM, биллинг и тикет-система с собственными хранилищами.
-Один и тот же слой обслуживает read-MCP-инструменты и REST-интерфейс
-моков; эффект действий сразу виден в read-запросах.
+In production these are the CRM, billing and ticket systems with stores of
+their own. Here one layer serves both the read MCP tools and the mocks' REST
+interface, so a change shows up in the reads at once.
 """
 
 from __future__ import annotations
@@ -11,19 +11,11 @@ import json
 from typing import LiteralString
 
 import psycopg
-import yaml
 from psycopg.rows import TupleRow
 
 from core import db
-from core.config import ROOT
-
-DEMO_FILE = ROOT / "data" / "demo.yaml"
 
 DAILY_PLAN_CHANGE_LIMIT = 3
-
-
-def _demo() -> dict:
-    return yaml.safe_load(DEMO_FILE.read_text(encoding="utf-8"))
 
 
 # ── CRM ──────────────────────────────────────────────────────────────────
@@ -126,8 +118,8 @@ async def apply_plan_change(
     """Change the subscriber's plan once per key, within the daily limit.
 
     Outcomes: executed, duplicate, daily_limit, not_found, same_plan,
-    unknown_plan, plan_not_available. Only the orchestrator's code calls
-    this; no model sees this interface.
+    unknown_plan, plan_not_available. Only the action server calls this,
+    through the REST mock; no model sees this interface.
     """
     async with db.transaction() as cursor:
         await cursor.execute(
@@ -171,7 +163,7 @@ async def apply_plan_change(
         )
         price_row = await cursor.fetchone()
         assert price_row is not None  # subscribers.plan references plans
-        cur_price = price_row[0]
+        current_price = price_row[0]
 
         await cursor.execute(
             "UPDATE subscribers SET plan = %s WHERE sub = %s",
@@ -185,7 +177,7 @@ async def apply_plan_change(
         view = {
             "before": current,
             "after": new_plan,
-            "price_before": cur_price,
+            "price_before": current_price,
             "price_after": target[0],
         }
         await cursor.execute(

@@ -17,11 +17,12 @@ from pydantic import BaseModel
 
 from api import sessions
 from api.adapters import llm_pool
+from api.agents import llm
 from api.repositories.cards import CardState
 from api.sessions import Session
 from api.turn import card_answers, messages, run
 from api.turn.answers import CardAnswer
-from core import config, db
+from core import db
 from core.logging import get_logger, read_trace_id
 
 logger = get_logger(__name__)
@@ -51,7 +52,7 @@ class DecisionRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    config.setup_model()
+    llm.setup_model()
     # Built now, so a wrong secondary setup stops the start, not a turn.
     llm_pool.load_pool()
     async with db.open_pool():

@@ -4,17 +4,14 @@ from __future__ import annotations
 
 import json
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 import httpx2
 
+from api.adapters.tokens import Tokens
+from api.repositories.cards import Card
 from api.turn.permissions import Decision
 from core import config
 from core.logging import get_logger, read_trace_id
-
-if TYPE_CHECKING:
-    from api.adapters.tokens import Tokens
-    from api.repositories.cards import Card
 
 logger = get_logger(__name__)
 

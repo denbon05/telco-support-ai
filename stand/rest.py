@@ -1,9 +1,9 @@
-"""REST-интерфейс моков бизнес-систем (готовое).
+"""The REST interface of the carrier's business system mocks.
 
-Единственный вход для изменений данных абонента: action-MCP-инструменты
-(их пишет студент) вызывают эти endpoints, страница оператора читает
-тикет-очередь. Аутентификации нет — это внутренний сегмент сети стенда;
-границей доверия в контуре служит action-MCP с проверкой JWT.
+The only way to change a subscriber's data: the action server's tools
+(actions/) call these endpoints, and the operator page reads the ticket
+queue. There is no authentication: this is the stand's internal network,
+and the trust boundary is the action server, which checks the JWT.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ def _sub_of(request: Request) -> str:
 
 
 async def crm_subscriber(request: Request) -> JSONResponse:
-    """GET /mock/crm/subscriber?sub=... — профиль и подключённые услуги."""
+    """GET /mock/crm/subscriber?sub=...: the profile and the add-ons."""
     sub = _sub_of(request)
     record = await store.subscriber(sub)
     if record is None:
@@ -39,12 +39,12 @@ async def crm_subscriber(request: Request) -> JSONResponse:
 
 
 async def crm_plans(request: Request) -> JSONResponse:
-    """GET /mock/crm/plans — каталог тарифов."""
+    """GET /mock/crm/plans: the plan catalog."""
     return JSONResponse({"plans": await store.plans()})
 
 
 async def crm_contacts(request: Request) -> JSONResponse:
-    """POST /mock/crm/contacts {"sub", "phone"?, "email"?} — обновить контакты."""
+    """POST /mock/crm/contacts {"sub", "phone"?, "email"?}: update the contacts."""
     body = await request.json()
     result = await store.set_contacts(
         body.get("sub", ""), phone=body.get("phone"), email=body.get("email")
@@ -53,7 +53,7 @@ async def crm_contacts(request: Request) -> JSONResponse:
 
 
 async def crm_toggle_addon(request: Request) -> JSONResponse:
-    """POST /mock/crm/toggle-addon {"sub", "addon", "enabled"} — услуга вкл/выкл."""
+    """POST /mock/crm/toggle-addon {"sub", "addon", "enabled"}: an add-on on or off."""
     body = await request.json()
     result = await store.toggle_addon(
         body.get("sub", ""),
@@ -64,7 +64,7 @@ async def crm_toggle_addon(request: Request) -> JSONResponse:
 
 
 async def billing_charges(request: Request) -> JSONResponse:
-    """GET /mock/billing/charges?sub=&limit= — последние списания."""
+    """GET /mock/billing/charges?sub=&limit=: the latest charges."""
     limit = min(int(request.query_params.get("limit", "6")), 24)
     return JSONResponse(
         {"charges": await store.charges(_sub_of(request), limit)}
@@ -74,8 +74,8 @@ async def billing_charges(request: Request) -> JSONResponse:
 async def billing_plan_change(request: Request) -> JSONResponse:
     """POST /mock/billing/plan-change {"sub", "plan", "idempotency_key"}.
 
-    Идемпотентность и дневной лимит — на стороне бизнес-системы: даже
-    скомпрометированный вызывающий не обойдёт их оркестратором.
+    The billing system keeps the idempotency record and the daily limit
+    itself, so even a compromised caller can't get around them.
     """
     body = await request.json()
     result = await store.apply_plan_change(
@@ -87,14 +87,14 @@ async def billing_plan_change(request: Request) -> JSONResponse:
 
 
 async def tickets_list(request: Request) -> JSONResponse:
-    """GET /mock/tickets?sub= — очередь обращений (страница оператора)."""
+    """GET /mock/tickets?sub=: the ticket queue, for the operator page."""
     return JSONResponse(
         {"tickets": await store.tickets(_sub_of(request) or None)}
     )
 
 
 async def tickets_create(request: Request) -> JSONResponse:
-    """POST /mock/tickets {"sub", "subject", "note"} — создать обращение."""
+    """POST /mock/tickets {"sub", "subject", "note"}: open a ticket."""
     body = await request.json()
     result = await store.create_ticket(
         body.get("sub", ""), body.get("subject", ""), body.get("note", "")
@@ -103,13 +103,13 @@ async def tickets_create(request: Request) -> JSONResponse:
 
 
 async def admin_reset(request: Request) -> JSONResponse:
-    """POST /mock/admin/reset — вернуть демо-данные в исходное состояние."""
+    """POST /mock/admin/reset: bring the demo data back to its initial state."""
     stats = await seed.seed()
     return JSONResponse({"ok": True, **stats})
 
 
 async def admin_billing_quota(request: Request) -> JSONResponse:
-    """POST /mock/admin/billing-quota {"sub", "remaining"} — остаток дневного лимита."""
+    """POST /mock/admin/billing-quota {"sub", "remaining"}: plan changes left today."""
     body = await request.json()
     return JSONResponse(
         await store.set_daily_quota(
@@ -119,7 +119,7 @@ async def admin_billing_quota(request: Request) -> JSONResponse:
 
 
 async def admin_counts(request: Request) -> JSONResponse:
-    """GET /mock/admin/counts — размеры таблиц моков."""
+    """GET /mock/admin/counts: the row count of each mock table."""
     return JSONResponse(await store.counts())
 
 

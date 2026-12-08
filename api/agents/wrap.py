@@ -164,10 +164,9 @@ async def call_mcp_tool(
     # Call the MCP server.
     try:
         result = await turn.session.mcp.call(
-            # The key of the server that hosts the tool, e.g. "crm".
-            turn.session.mcp.resource_of(tool_name),
-            tool_name,
-            args,
+            resource_key=turn.session.mcp.get_resource_key(tool_name),
+            tool_name=tool_name,
+            args=args,
         )
         # An answer that breaks the action server's contract fails like
         # a server error, below.
@@ -242,9 +241,9 @@ def build_agent_tool(turn: Turn, tool_name: str) -> FunctionTool:
 
     return FunctionTool(
         name=tool_name,
-        description=turn.session.mcp.tool_description(tool_name),
+        description=turn.session.mcp.get_tool_description(tool_name),
         # The JSON schema of the tool's arguments, as its MCP server lists it.
-        params_json_schema=turn.session.mcp.tool_schema(tool_name),
+        params_json_schema=turn.session.mcp.get_tool_schema(tool_name),
         on_invoke_tool=invoke,
     )
 
@@ -254,10 +253,10 @@ def build_agent_tools(turn: Turn, tool_names: list[str]) -> list[FunctionTool]:
     # The names come from an agent's spec. A tool this session's MCP servers
     # don't offer is skipped, and so is one its allowlist hides (the tool filter):
     # the model sees only the tools it may really call.
-    offered_tool_names = set(turn.session.mcp.tool_names())
+    offered_tool_names = set(turn.session.mcp.list_tool_names())
     return [
         build_agent_tool(turn, tool_name)
-        for tool_name in permissions.visible_tools(
+        for tool_name in permissions.filter_visible_tools(
             turn.session.allowlist, tool_names
         )
         if tool_name in offered_tool_names

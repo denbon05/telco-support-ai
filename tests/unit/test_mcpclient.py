@@ -67,7 +67,9 @@ def test_expired_token_is_issued_again_and_the_call_repeated(monkeypatch):
 
     async def call_with_an_expired_token() -> dict:
         await pool.connect()
-        return await pool.call("crm", "get_my_profile", {})
+        return await pool.call(
+            resource_key="crm", tool_name="get_my_profile", args={}
+        )
 
     assert asyncio.run(call_with_an_expired_token()) == {
         "subscriber_id": "u_9b1c"

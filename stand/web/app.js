@@ -1,6 +1,6 @@
-/* The web chat: the SSE stream of an orchestrator turn and the action card.
+/* The web chat: the SSE stream of a chat turn and the action card.
  *
- * The orchestrator sends these events:
+ * The backend (api/turn/run.py) sends these events:
  *   {type:"plan", agents:[...]}            the plan: which agents run
  *   {type:"card", pending_id, card}        an action card that waits for a confirmation
  *   {type:"card_answered", pending_id}     a typed message answered that card
