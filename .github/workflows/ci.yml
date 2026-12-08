@@ -36,3 +36,59 @@ jobs:
       # runner's Docker.
       - name: Test
         run: make test
+
+  # The five services against a real Postgres, without a language model: the
+  # e2e tests never ask one, and the knowledge base search falls back to words.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # The image docker-compose.yml uses: the schema needs pgvector.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: operator
+          POSTGRES_PASSWORD: operator
+          POSTGRES_DB: operator
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U operator -d operator"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      GUARDRAIL_MODEL: "0"
+      # The api needs a model address to start; no test calls it.
+      LLM_BASE_URL: http://127.0.0.1:9/v1
+      LLM_MODEL: none
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Load the schema and the demo data
+        run: make migrate seed
+
+      - name: Start the services
+        run: |
+          for service in stand api actions pdp guardrail; do
+            nohup make "$service" > "$service.log" 2>&1 &
+          done
+          for url in \
+            http://127.0.0.1:8100/health \
+            http://127.0.0.1:8000/api/health \
+            http://127.0.0.1:8220/.well-known/oauth-protected-resource/actions \
+            http://127.0.0.1:9100/health \
+            http://127.0.0.1:8300/health; do
+            timeout 60 sh -c "until curl -sf -o /dev/null $url; do sleep 1; done"
+          done
+
+      - name: E2E tests
+        run: make e2e
+
+      - name: Service logs
+        if: failure()
+        run: tail -n 50 stand.log api.log actions.log pdp.log guardrail.log
