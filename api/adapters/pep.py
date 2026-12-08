@@ -147,9 +147,9 @@ class Pep:
                 await self.open_pdp_session(pdp_client)
             response = await pdp_client.post(path, json=request_body)
             if response.status_code == httpx2.codes.NOT_FOUND:
-                # The PDP restarted and forgot the session: open it again and
-                # repeat the request once. The PDP forgot the session's cards
-                # too, so a "yes" to one of them gets card_not_prepared.
+                # The PDP restarted and holds no session: opening it again
+                # restores the session from the PDP's decision journal, then
+                # the request is repeated once.
                 self.is_pdp_session_open = False
                 await self.open_pdp_session(pdp_client)
                 response = await pdp_client.post(path, json=request_body)

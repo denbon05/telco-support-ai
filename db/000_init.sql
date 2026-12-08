@@ -140,5 +140,8 @@ create table if not exists policy_events(
     sub        text,
     action     text not null,
     decision   text not null,
-    reason     text
+    reason     text,
+    -- What the policy read, clock stamp included: a restarted PDP replays it.
+    -- Null for the PDP's own refusals, which never reach the policy.
+    input      jsonb
 );

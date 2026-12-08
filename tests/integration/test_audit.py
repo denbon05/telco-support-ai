@@ -41,7 +41,13 @@ def test_trace_lists_a_turns_records_in_time_order():
         )
         await telemetry.record_tool_call(trace_id, "get_my_plan", {}, "ok", 95)
         await record_policy_decision(
-            "sess_1a2b3c4d", SUBSCRIBER_ID, "Execute", "Allow", "", trace_id
+            session_id="sess_1a2b3c4d",
+            sub=SUBSCRIBER_ID,
+            action="Execute",
+            decision="Allow",
+            reason="",
+            trace_id=trace_id,
+            policy_input=None,
         )
         await audit.append(
             SUBSCRIBER_ID,
@@ -111,12 +117,13 @@ def test_card_history_holds_every_answer_turn_whole():
             (second_answer, "duplicate_suppressed"),
         ]:
             await record_policy_decision(
-                card_turn.session.session_id,
-                SUBSCRIBER_ID,
-                "Execute",
-                "Allow",
-                "",
-                answer_trace_id,
+                session_id=card_turn.session.session_id,
+                sub=SUBSCRIBER_ID,
+                action="Execute",
+                decision="Allow",
+                reason="",
+                trace_id=answer_trace_id,
+                policy_input=None,
             )
             await audit.append(
                 SUBSCRIBER_ID,
