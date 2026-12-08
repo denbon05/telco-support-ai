@@ -18,7 +18,7 @@ Before the start: make infra && make migrate && make seed.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 import uvicorn
@@ -43,18 +43,12 @@ async def health(request: Request) -> JSONResponse:
 @asynccontextmanager
 async def lifespan(app):
     """Run the MCP session managers and the database pool in uvicorn's loop."""
-    managers = [
-        server.session_manager.run()
-        for server in (crm.crm, billing.billing, kb.kb)
-    ]
-    async with db.open_pool():
-        for manager in managers:
-            await manager.__aenter__()
-        try:
-            yield
-        finally:
-            for manager in managers:
-                await manager.__aexit__(None, None, None)
+    # The stack exits the managers in reverse order of entry: each one's
+    # task group must close before the one entered ahead of it.
+    async with db.open_pool(), AsyncExitStack() as managers:
+        for server in (crm.crm, billing.billing, kb.kb):
+            await managers.enter_async_context(server.session_manager.run())
+        yield
 
 
 def build_app() -> Starlette:

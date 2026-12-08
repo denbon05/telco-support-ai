@@ -30,8 +30,8 @@ kb = make_mcp_server(
 )
 
 
-async def _lexical_fallback(query: str) -> list[dict]:
-    """Return the three articles that share the most words with the query.
+async def _lexical_fallback(query: str, *, limit: int) -> list[dict]:
+    """Return up to `limit` articles that share the most words with the query.
 
     The search without a query vector: no embedding model answered.
     """
@@ -45,7 +45,7 @@ async def _lexical_fallback(query: str) -> list[dict]:
         ),
         reverse=True,
     )
-    return scored[:3]
+    return scored[:limit]
 
 
 @kb.tool()
@@ -60,7 +60,7 @@ async def search_kb(query: str, limit: int = 2) -> dict:
     limit = max(1, min(limit, 5))
     query_vector = await _query_vector(query)
     if query_vector is None:
-        hits = await _lexical_fallback(query)
+        hits = await _lexical_fallback(query, limit=limit)
     else:
         hits = await db.fetchall(
             "SELECT source, title, body FROM kb_chunks"
