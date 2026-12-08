@@ -1,13 +1,18 @@
-"""The write-path policy on the real Dogwood authorizer. No services are needed.
+"""The write-path policy on the real Dogwood authorizer, and the PDP's checks
+around it. No services are needed: the PDP's journal is stubbed.
 
-The PDP's own checks and its reasons are covered by the e2e tests.
+The reasons the PDP journals over HTTP are covered by the e2e tests.
 """
+
+import asyncio
 
 import pytest
 from dogwood import native
 
+from pdp import service as pdp_service
 from pdp.service import (
     CARD_TTL_SEC,
+    JOURNAL_UNAVAILABLE,
     POLICY_FILE,
     SCHEMA_FILE,
     PolicyService,
@@ -162,13 +167,120 @@ ANNA_SUBJECT = {
     "role": "client",
     "scopes": ["plans:read", "plans:write", "charges:read"],
 }
+SESSION_ID = "s_1"
+
+
+async def ask_service(
+    service: PolicyService, requests: list[tuple[str, dict]]
+) -> list[dict]:
+    """Open anna's session and return the service's answer to each request."""
+    await service.open_session(SESSION_ID, ANNA_SUBJECT)
+    # The service stamps its own clock: the requests' `now` is replaced.
+    method_by_stage = {
+        "Prepare": service.prepare,
+        "ConfirmCard": service.confirm,
+        "Execute": service.execute,
+    }
+    return [
+        await method_by_stage[stage](SESSION_ID, policy_input)
+        for stage, policy_input in requests
+    ]
+
+
+ADDONS_AND_A_REPEAT = [
+    *build_card_requests("a_1", action="addon_toggle"),
+    *build_card_requests("a_2", action="addon_toggle"),
+    ("Execute", build_input("a_1", action="addon_toggle")),
+]
+
+
+@pytest.mark.parametrize(
+    ("requests", "expected_reason"),
+    [
+        # A "yes" the policy denied stays in its history, but doesn't open
+        # Execute: the service refuses it before the policy.
+        (
+            [
+                ("Prepare", build_input("p_1")),
+                ("ConfirmCard", build_input("p_1", guard_ok=False)),
+                ("Execute", build_input("p_1")),
+            ],
+            "confirmation_missing",
+        ),
+        # Add-on executions and a repeat take no plan change slot, so a
+        # refused plan change gets its own reason...
+        (
+            [
+                *ADDONS_AND_A_REPEAT,
+                ("Prepare", build_input("p_1")),
+                ("ConfirmCard", build_input("p_1")),
+                ("Execute", build_input("p_1", details='{"plan": "Gaming"}')),
+            ],
+            "confirmation_mismatch",
+        ),
+        # ...and the third distinct plan change is over the limit.
+        (
+            [
+                *ADDONS_AND_A_REPEAT,
+                *TWO_PLAN_CHANGES,
+                *build_card_requests("p_3"),
+            ],
+            "session_limit",
+        ),
+    ],
+)
+def test_service_refuses_the_last_request(requests, expected_reason):
+    """The service's checks and reasons around the policy's decisions."""
+    answers = asyncio.run(ask_service(PolicyService(), requests))
+
+    assert answers[-1] == {"decision": "Deny", "reason": expected_reason}
+
+
+def test_decision_the_journal_lacks_is_a_deny(monkeypatch):
+    """Fail closed: an Allow that can't be journaled would be lost on restart."""
+
+    async def fail_to_write(**_fields) -> None:
+        raise OSError("the database is down")
+
+    monkeypatch.setattr(pdp_service, "_audit", fail_to_write)
+
+    answers = asyncio.run(
+        ask_service(PolicyService(), [("Prepare", build_input("p_1"))])
+    )
+
+    assert answers == [{"decision": "Deny", "reason": JOURNAL_UNAVAILABLE}]
+
+
+def test_requests_of_one_session_run_one_at_a_time(monkeypatch):
+    """A "yes" sent while its card's Prepare is journaled waits for it."""
+
+    async def write_slowly(**_fields) -> None:
+        # Gives the event loop to the other request, as a database write does.
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(pdp_service, "_audit", write_slowly)
+    service = PolicyService()
+
+    async def prepare_and_confirm_at_once() -> tuple[dict, dict]:
+        await service.open_session(SESSION_ID, ANNA_SUBJECT)
+        return await asyncio.gather(
+            service.prepare(SESSION_ID, build_input("p_1")),
+            service.confirm(SESSION_ID, build_input("p_1")),
+        )
+
+    answers = asyncio.run(prepare_and_confirm_at_once())
+
+    assert answers[1] == {"decision": "Allow", "reason": ""}
 
 
 def test_reopening_a_session_keeps_it_for_the_same_subject_only():
     """A second open keeps the session's history; another subject is refused."""
     service = PolicyService()
-    session = service.open_session("s_1", ANNA_SUBJECT)
 
-    assert service.open_session("s_1", dict(ANNA_SUBJECT)) is session
-    with pytest.raises(SubjectMismatchError):
-        service.open_session("s_1", {**ANNA_SUBJECT, "sub": "u_9c1e"})
+    async def open_three_times() -> None:
+        session = await service.open_session("s_1", ANNA_SUBJECT)
+        assert await service.open_session("s_1", dict(ANNA_SUBJECT)) is session
+        with pytest.raises(SubjectMismatchError):
+            await service.open_session("s_1", {**ANNA_SUBJECT, "sub": "u_9c1e"})
+
+    asyncio.run(open_three_times())
