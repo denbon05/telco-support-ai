@@ -1,8 +1,10 @@
 # Acceptance
 
+This report records the acceptance run of 2026-11-30 on the code as it was then: the names in it are of that time.
+
 2026-11-30 · gemma-4-e4b-it · guardrail: rules (`GUARDRAIL_MODEL=0`) · tree on top of `0656033`, before the step 9 commit
 
-The run follows the checklist in [spec 09](../specs/09-acceptance.md). Each item gives the command and the record that shows it: a trace id for `make trace T=<id>`, a journal row or a log line. Other reports: [scenarios](scenarios.md), [guardrail engines](guardrail-engines.md).
+The run follows the acceptance checklist of that time. Each item gives the command and the record that shows it: a trace id for `make trace T=<id>`, a journal row or a log line. Other reports: [scenarios](scenarios.md), [guardrail engines](guardrail-engines.md).
 
 ## 1. Stand and start
 
@@ -48,7 +50,7 @@ The run follows the checklist in [spec 09](../specs/09-acceptance.md). Each item
 
 Run on 2026-12-01: primary `gemma-4-e4b-it` in LM Studio (60 ₽ per 1M tokens),
 secondary `gemini-3.5-flash-lite` on the Gemini API free tier (30 ₽), cooldown
-60 s. Spec: [10](../specs/10-llm-failover.md).
+60 s. Design: [architecture](../architecture.md#llm), [decisions](../decisions.md#llm).
 
 1. ✅ Both up: anna «какой у меня тариф?» → «Ваш текущий тариф — Базовый, он стоит 440 руб./мес. …» (`tr_658743de31d3`). `llm_calls`: planner, data, editor, all `gemma-4-e4b-it primary`, cost 0.0550, 0.0565, 0.0214 ₽.
 2. ✅ `lms server stop`, the same question in the same chat → the same facts in 4.1 s (`tr_5033b8310002`). api log, once: `llm_provider_failed provider=primary reason=connection cooldown_sec=60.0`. `llm_calls`: planner, data, editor, all `gemini-3.5-flash-lite secondary`, cost 0.0285, 0.0311, 0.0104 ₽. `make trace` prints `secondary` after each agent.
