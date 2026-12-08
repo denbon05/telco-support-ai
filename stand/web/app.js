@@ -143,11 +143,15 @@ $('form').onsubmit = e => {
   $('text').value = '';
   send(text);
 };
-$('user').onchange = () => { log.replaceChildren(); openSession(); };
+$('user').onchange = () => { closeSession(); log.replaceChildren(); openSession(); };
 // keepalive lets the request outlive the page; the backend closes a session
 // that is left open after an idle timeout anyway.
-window.addEventListener('pagehide', () => {
+// Closes the open session on the backend; the backend frees its connections.
+function closeSession() {
   if (sessionId === null) return;
   fetch(`${BACKEND}/api/session/${sessionId}`, { method: 'DELETE', keepalive: true });
-});
+  sessionId = null;
+}
+
+window.addEventListener('pagehide', closeSession);
 if (sessionId === null) openSession();
