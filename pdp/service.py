@@ -6,10 +6,10 @@
 point): перед каждым шагом write-пути спрашивает сервис; сам решений
 не принимает. Сервис — точка решения (decision point): держит
 per-session authorizer dogwood-py и отвечает по политикам из
-policies/tariff.dw.
+policies/cards.dw.
 
 Путь «да — что да?» в политиках:
-  Prepare     → разрешён клиенту с tariffs:write (идентичность — не
+  Prepare     → разрешён клиенту с plans:write (идентичность — не
                 аргумент); Allow фиксируется в журнале карточек
   ConfirmCard → разрешён, только если та же карточка (pending_id)
                 недавно готовилась — formerly Prepare; событие «да»
@@ -55,12 +55,12 @@ from core.logging import get_logger
 logger = get_logger(__name__)
 
 ROOT = Path(__file__).resolve().parent
-POLICY_FILE = ROOT / "policies" / "tariff.dw"
+POLICY_FILE = ROOT / "policies" / "cards.dw"
 SCHEMA_FILE = ROOT / "policies" / "schema.cedarschema"
 
 SESSION_IDLE_SEC = int(1e9)  # сессия PDP живёт вместе с сессией чата
 CARD_TTL_SEC = config.CARD_TTL_SEC
-TARIFF_CHANGE_LIMIT = 2  # для синтеза reason; само число считает политика
+PLAN_CHANGE_LIMIT = 2  # для синтеза reason; само число считает политика
 IDENTITY_KEYS = ("user_id", "account", "subscriber", "msisdn")
 
 
@@ -257,7 +257,7 @@ class PolicyService:
             return "guard_not_ok"
         if session.subject["role"] != "client":
             return "role_has_no_write"
-        if "tariffs:write" not in session.subject["scopes"]:
+        if "plans:write" not in session.subject["scopes"]:
             return "no_write_scope"
         card = session.cards.get(payload.get("pending_id") or "")
         # Rules 2 and 3 refuse a card past the deadline its Prepare recorded.
@@ -271,7 +271,7 @@ class PolicyService:
                 return "card_not_prepared"
             return "confirmation_mismatch"
         if action == "Execute":
-            if session.execute_requests > TARIFF_CHANGE_LIMIT:
+            if session.execute_requests > PLAN_CHANGE_LIMIT:
                 return "session_limit"
             if payload.get("pending_id") not in session.confirmed_pending_ids:
                 return "confirmation_missing"

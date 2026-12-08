@@ -113,21 +113,21 @@ USERS: dict[str, User] = {
         "u_4f2a",
         "Anna",
         "client",
-        ["tariffs:read", "tariffs:write", "charges:read"],
+        ["plans:read", "plans:write", "charges:read"],
     ),
     "ben-readonly": User(
         "ben-readonly",
         "u_9b1c",
         "Ben",
         "client",
-        ["tariffs:read", "charges:read"],
+        ["plans:read", "charges:read"],
     ),
     "olivia-operator": User(
         "olivia-operator",
         "u_op7",
         "Olivia",
         "operator",
-        ["tariffs:read", "charges:read", "support:read"],
+        ["plans:read", "charges:read", "support:read"],
     ),
 }
 

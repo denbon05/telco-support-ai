@@ -19,7 +19,7 @@ from core.config import ROOT
 
 DEMO_FILE = ROOT / "data" / "demo.yaml"
 
-DAILY_TARIFF_CHANGE_LIMIT = 3
+DAILY_PLAN_CHANGE_LIMIT = 3
 
 
 def _demo() -> dict:
@@ -34,22 +34,22 @@ async def subscriber(sub: str) -> dict | None:
     return await db.fetchone("SELECT * FROM subscribers WHERE sub = %s", (sub,))
 
 
-async def subscriber_services(sub: str) -> list[dict]:
+async def subscriber_addons(sub: str) -> list[dict]:
     """Return the subscriber's add-ons with their state and price."""
     return await db.fetchall(
-        "SELECT service, enabled, price FROM subscriber_services WHERE sub = %s ORDER BY service",
+        "SELECT addon, enabled, price FROM subscriber_addons WHERE sub = %s ORDER BY addon",
         (sub,),
     )
 
 
-async def tariffs() -> list[dict]:
+async def plans() -> list[dict]:
     """Return the plan catalog, cheapest first."""
-    return await db.fetchall("SELECT * FROM tariffs ORDER BY price")
+    return await db.fetchall("SELECT * FROM plans ORDER BY price")
 
 
-async def tariff(name: str) -> dict | None:
+async def plan(name: str) -> dict | None:
     """Return the plan with this name, or None."""
-    return await db.fetchone("SELECT * FROM tariffs WHERE name = %s", (name,))
+    return await db.fetchone("SELECT * FROM plans WHERE name = %s", (name,))
 
 
 async def set_contacts(
@@ -70,18 +70,18 @@ async def set_contacts(
     }
 
 
-async def toggle_service(sub: str, service: str, enabled: bool) -> dict:
+async def toggle_addon(sub: str, addon: str, enabled: bool) -> dict:
     """Turn the subscriber's add-on on or off."""
     row = await db.fetchone(
-        "update subscriber_services set enabled = %s"
-        " where sub = %s and service = %s returning service, enabled",
-        (enabled, sub, service),
+        "update subscriber_addons set enabled = %s"
+        " where sub = %s and addon = %s returning addon, enabled",
+        (enabled, sub, addon),
     )
     if row is None:
-        return {"outcome": "unknown_service"}
+        return {"outcome": "unknown_addon"}
     return {
         "outcome": "toggled",
-        "service": row["service"],
+        "addon": row["addon"],
         "enabled": row["enabled"],
     }
 
@@ -98,35 +98,35 @@ async def charges(sub: str, limit: int = 6) -> list[dict]:
     )
 
 
-TARIFF_CHANGES_TODAY_SQL: LiteralString = (
-    "SELECT count(*) FROM tariff_change_log"
+PLAN_CHANGES_TODAY_SQL: LiteralString = (
+    "SELECT count(*) FROM plan_change_log"
     " WHERE sub = %s AND created_at::date = current_date"
 )
 
 
-async def tariff_changes_today(sub: str) -> int:
+async def plan_changes_today(sub: str) -> int:
     """Return how many times the subscriber changed plans today."""
     async with db.transaction() as cursor:
-        return await count_tariff_changes_today(cursor, sub)
+        return await count_plan_changes_today(cursor, sub)
 
 
-async def count_tariff_changes_today(
+async def count_plan_changes_today(
     cursor: psycopg.AsyncCursor[TupleRow], sub: str
 ) -> int:
     """Count the subscriber's plan changes today on the caller's cursor."""
-    await cursor.execute(TARIFF_CHANGES_TODAY_SQL, (sub,))
+    await cursor.execute(PLAN_CHANGES_TODAY_SQL, (sub,))
     row = await cursor.fetchone()
     assert row is not None  # count(*) always returns a row
     return int(row[0])
 
 
-async def apply_tariff_change(
-    *, sub: str, new_tariff: str, idempotency_key: str
+async def apply_plan_change(
+    *, sub: str, new_plan: str, idempotency_key: str
 ) -> dict:
     """Change the subscriber's plan once per key, within the daily limit.
 
-    Outcomes: executed, duplicate, daily_limit, not_found, same_tariff,
-    unknown_tariff, tariff_not_available. Only the orchestrator's code calls
+    Outcomes: executed, duplicate, daily_limit, not_found, same_plan,
+    unknown_plan, plan_not_available. Only the orchestrator's code calls
     this; no model sees this interface.
     """
     async with db.transaction() as cursor:
@@ -138,53 +138,53 @@ async def apply_tariff_change(
             return {**known[0], "outcome": "duplicate"}
 
         await cursor.execute(
-            "SELECT tariff FROM subscribers WHERE sub = %s", (sub,)
+            "SELECT plan FROM subscribers WHERE sub = %s", (sub,)
         )
         record = await cursor.fetchone()
         if record is None:
             return {"outcome": "not_found"}
         current = record[0]
-        if current == new_tariff:
-            return {"outcome": "same_tariff", "current": current}
+        if current == new_plan:
+            return {"outcome": "same_plan", "current": current}
 
         await cursor.execute(
-            "SELECT price, available FROM tariffs WHERE name = %s",
-            (new_tariff,),
+            "SELECT price, available FROM plans WHERE name = %s",
+            (new_plan,),
         )
         target = await cursor.fetchone()
         if target is None:
-            return {"outcome": "unknown_tariff"}
+            return {"outcome": "unknown_plan"}
         if not target[1]:
-            return {"outcome": "tariff_not_available", "tariff": new_tariff}
+            return {"outcome": "plan_not_available", "plan": new_plan}
 
         # On the transaction's own connection: a second one from the pool
         # would let a few concurrent changes take every connection and wait.
-        changes_today = await count_tariff_changes_today(cursor, sub)
-        if changes_today >= DAILY_TARIFF_CHANGE_LIMIT:
+        changes_today = await count_plan_changes_today(cursor, sub)
+        if changes_today >= DAILY_PLAN_CHANGE_LIMIT:
             return {
                 "outcome": "daily_limit",
-                "limit": DAILY_TARIFF_CHANGE_LIMIT,
+                "limit": DAILY_PLAN_CHANGE_LIMIT,
             }
 
         await cursor.execute(
-            "SELECT price FROM tariffs WHERE name = %s", (current,)
+            "SELECT price FROM plans WHERE name = %s", (current,)
         )
         price_row = await cursor.fetchone()
-        assert price_row is not None  # subscribers.tariff references tariffs
+        assert price_row is not None  # subscribers.plan references plans
         cur_price = price_row[0]
 
         await cursor.execute(
-            "UPDATE subscribers SET tariff = %s WHERE sub = %s",
-            (new_tariff, sub),
+            "UPDATE subscribers SET plan = %s WHERE sub = %s",
+            (new_plan, sub),
         )
         await cursor.execute(
-            "INSERT INTO tariff_change_log(sub, before, after, idempotency_key)"
+            "INSERT INTO plan_change_log(sub, before, after, idempotency_key)"
             " VALUES (%s, %s, %s, %s)",
-            (sub, current, new_tariff, idempotency_key),
+            (sub, current, new_plan, idempotency_key),
         )
         view = {
             "before": current,
-            "after": new_tariff,
+            "after": new_plan,
             "price_before": cur_price,
             "price_after": target[0],
         }
@@ -193,7 +193,7 @@ async def apply_tariff_change(
             (
                 idempotency_key,
                 sub,
-                "tariff_change",
+                "plan_change",
                 json.dumps(view, ensure_ascii=False),
             ),
         )
@@ -202,19 +202,19 @@ async def apply_tariff_change(
 
 async def set_daily_quota(sub: str, remaining: int) -> dict:
     """Set the plan changes the subscriber has left today: a stand command."""
-    used = max(0, DAILY_TARIFF_CHANGE_LIMIT - remaining)
+    used = max(0, DAILY_PLAN_CHANGE_LIMIT - remaining)
     async with db.transaction() as cursor:
         await cursor.execute(
-            "DELETE FROM tariff_change_log"
+            "DELETE FROM plan_change_log"
             " WHERE sub = %s AND created_at::date = current_date",
             (sub,),
         )
         for _ in range(used):
             await cursor.execute(
-                "INSERT INTO tariff_change_log(sub, before, after) VALUES (%s, '—', '—')",
+                "INSERT INTO plan_change_log(sub, before, after) VALUES (%s, '—', '—')",
                 (sub,),
             )
-    return {"sub": sub, "changes_today": await tariff_changes_today(sub)}
+    return {"sub": sub, "changes_today": await plan_changes_today(sub)}
 
 
 # ── Tickets ──────────────────────────────────────────────────────────────
@@ -255,7 +255,7 @@ async def counts() -> dict:
     out = {}
     for table in (
         "subscribers",
-        "tariffs",
+        "plans",
         "billing_events",
         "kb_chunks",
         "tickets",

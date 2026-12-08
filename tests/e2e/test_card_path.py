@@ -5,8 +5,8 @@ import pytest
 
 from tests.e2e.clients import (
     ANNA_SUB,
-    BASIC_TARIFF,
-    GAMING_TARIFF,
+    BASIC_PLAN,
+    GAMING_PLAN,
     YES_ANSWER,
     fetch_rows,
     open_chat_session_id,
@@ -20,13 +20,13 @@ from tests.e2e.clients import (
 
 @pytest.mark.usefixtures("clean_mocks")
 def test_yes_executes_the_card_once(prepare_card):
-    """A typed "yes" changes the tariff; the card's button then finds no card."""
+    """A typed "yes" changes the plan; the card's button then finds no card."""
     session_id = open_chat_session_id("anna-client")
     pending_id = prepare_card(
         session_id=session_id,
         login="anna-client",
-        action="tariff_change",
-        details={"tariff": GAMING_TARIFF},
+        action="plan_change",
+        details={"plan": GAMING_PLAN},
     )
 
     turn = send_chat_message(session_id, YES_ANSWER)
@@ -43,21 +43,21 @@ def test_yes_executes_the_card_once(prepare_card):
     assert turn[0]["pending_id"] == pending_id
     assert repeat.status_code == httpx2.codes.NOT_FOUND
     assert read_card_state(pending_id) == "confirmed"
-    assert read_subscriber(ANNA_SUB)["tariff"] == GAMING_TARIFF
+    assert read_subscriber(ANNA_SUB)["plan"] == GAMING_PLAN
     assert fetch_rows(
         """
         select outcome, before, after, idempotency_key
         from audit_log
-        where session_id = %s and what = 'tariff_change'
+        where session_id = %s and what = 'plan_change'
         order by id
         """,
         (session_id,),
     ) == [
         {
             "outcome": "executed",
-            "before": BASIC_TARIFF,
-            "after": GAMING_TARIFF,
-            "idempotency_key": f"tariff_change:{pending_id}",
+            "before": BASIC_PLAN,
+            "after": GAMING_PLAN,
+            "idempotency_key": f"plan_change:{pending_id}",
         }
     ]
     # The press reached neither the PDP nor the action server.

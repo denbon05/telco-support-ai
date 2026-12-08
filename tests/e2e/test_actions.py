@@ -7,9 +7,9 @@ import pytest
 
 from tests.e2e.clients import (
     ANNA_SUB,
-    BASIC_TARIFF,
-    FAMILY_TARIFF,
-    GAMING_TARIFF,
+    BASIC_PLAN,
+    FAMILY_PLAN,
+    GAMING_PLAN,
     call_tool,
     connect_mcp,
     find_refusal,
@@ -49,19 +49,19 @@ def test_prepare_returns_a_card_and_changes_nothing():
             resource_key="actions", token=token
         ) as mcp_client:
             return await call_tool(
-                mcp_client, "prepare_tariff_change", {"tariff": FAMILY_TARIFF}
+                mcp_client, "prepare_plan_change", {"plan": FAMILY_PLAN}
             )
 
     prepared_action = asyncio.run(prepare())
 
     assert prepared_action["ok"] is True
-    assert prepared_action["action"] == "tariff_change"
+    assert prepared_action["action"] == "plan_change"
     assert prepared_action["view"]
-    assert read_subscriber(ANNA_SUB)["tariff"] == BASIC_TARIFF
+    assert read_subscriber(ANNA_SUB)["plan"] == BASIC_PLAN
 
 
 @pytest.mark.usefixtures("clean_mocks")
-def test_prepare_refuses_the_current_tariff():
+def test_prepare_refuses_the_current_plan():
     """The refusal reads the token subject's data and names its code."""
 
     async def prepare() -> object:
@@ -71,27 +71,25 @@ def test_prepare_refuses_the_current_tariff():
             resource_key="actions", token=token
         ) as mcp_client:
             error = await find_refusal(
-                mcp_client, "prepare_tariff_change", {"tariff": GAMING_TARIFF}
+                mcp_client, "prepare_plan_change", {"plan": GAMING_PLAN}
             )
         return error.data
 
     error_data = asyncio.run(prepare())
 
     assert isinstance(error_data, dict)
-    assert error_data["error"] == "same_tariff"
+    assert error_data["error"] == "same_plan"
 
 
 @pytest.mark.usefixtures("clean_mocks")
 def test_execution_with_a_used_key_changes_nothing():
     """The second call with the same key is a duplicate, not a second change."""
     execution_arguments = {
-        "action": "tariff_change",
-        "details_json": json.dumps(
-            {"tariff": GAMING_TARIFF}, ensure_ascii=False
-        ),
+        "action": "plan_change",
+        "details_json": json.dumps({"plan": GAMING_PLAN}, ensure_ascii=False),
         "pending_id": "p_e2e",
         # The reset before the test forgets the keys billing has seen.
-        "idempotency_key": "tariff_change:p_e2e",
+        "idempotency_key": "plan_change:p_e2e",
     }
 
     async def execute_twice() -> list[str]:
@@ -108,4 +106,4 @@ def test_execution_with_a_used_key_changes_nothing():
         return [first_result["outcome"], second_result["outcome"]]
 
     assert asyncio.run(execute_twice()) == ["executed", "duplicate"]
-    assert read_subscriber(ANNA_SUB)["tariff"] == GAMING_TARIFF
+    assert read_subscriber(ANNA_SUB)["plan"] == GAMING_PLAN

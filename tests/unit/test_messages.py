@@ -5,7 +5,7 @@ import pytest
 from api.turn import messages
 
 
-def test_tariff_change_reply_names_both_plans_and_the_price():
+def test_plan_change_reply_names_both_plans_and_the_price():
     """The reply comes from the billing result, not from a model."""
     reply = messages.build_execution_reply(
         {
@@ -23,8 +23,8 @@ def test_tariff_change_reply_names_both_plans_and_the_price():
 @pytest.mark.parametrize(
     "result",
     [
-        {"outcome": "toggled", "service": "Music", "enabled": False},
-        {"outcome": "toggled", "service": "Roaming", "enabled": True},
+        {"outcome": "toggled", "addon": "Music", "enabled": False},
+        {"outcome": "toggled", "addon": "Roaming", "enabled": True},
         {
             "outcome": "updated",
             "phone": "+49 151 1111 2233",
@@ -44,10 +44,10 @@ def test_every_success_starts_with_done(result):
         (False, "Done: the Music add-on is off."),
     ],
 )
-def test_service_toggle_reply_says_on_or_off(enabled, expected_reply):
+def test_addon_toggle_reply_says_on_or_off(enabled, expected_reply):
     """The reply names the state the add-on ended in."""
     reply = messages.build_execution_reply(
-        {"outcome": "toggled", "service": "Music", "enabled": enabled}
+        {"outcome": "toggled", "addon": "Music", "enabled": enabled}
     )
 
     assert reply == expected_reply
@@ -70,7 +70,7 @@ def test_daily_limit_reply_offers_an_operator():
 
 def test_refusal_at_execution_is_readable():
     """A refusal from the mock becomes a sentence, not a code."""
-    reply = messages.build_execution_reply({"outcome": "same_tariff"})
+    reply = messages.build_execution_reply({"outcome": "same_plan"})
 
     assert reply == "You're already on this plan, nothing to change."
 

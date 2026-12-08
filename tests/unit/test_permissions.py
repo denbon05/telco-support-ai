@@ -9,17 +9,17 @@ from api.turn.permissions import Decision
 ANNA_CLAIMS = {
     "sub": "u_4f2a",
     "role": "client",
-    "scope": "tariffs:read tariffs:write charges:read",
+    "scope": "plans:read plans:write charges:read",
 }
 BEN_CLAIMS = {
     "sub": "u_9b1c",
     "role": "client",
-    "scope": "tariffs:read charges:read",
+    "scope": "plans:read charges:read",
 }
 OLGA_CLAIMS = {
     "sub": "u_op7",
     "role": "operator",
-    "scope": "tariffs:read charges:read support:read",
+    "scope": "plans:read charges:read support:read",
 }
 
 
@@ -28,29 +28,29 @@ OLGA_CLAIMS = {
 @pytest.mark.parametrize(
     ("claims", "expected_tool_names"),
     [
-        # A client who may change the tariff: also the three cards, never
+        # A client who may change the plan: also the three cards, never
         # execute_action.
         (
             ANNA_CLAIMS,
             [
                 "get_my_profile",
-                "get_my_tariff",
-                "list_tariffs",
+                "get_my_plan",
+                "list_plans",
                 "list_my_charges",
                 "search_kb",
-                "prepare_tariff_change",
-                "prepare_toggle_service",
+                "prepare_plan_change",
+                "prepare_addon_toggle",
                 "prepare_contacts_update",
                 "create_ticket",
             ],
         ),
-        # A client without tariffs:write: no cards.
+        # A client without plans:write: no cards.
         (
             BEN_CLAIMS,
             [
                 "get_my_profile",
-                "get_my_tariff",
-                "list_tariffs",
+                "get_my_plan",
+                "list_plans",
                 "list_my_charges",
                 "search_kb",
                 "create_ticket",
@@ -60,14 +60,14 @@ OLGA_CLAIMS = {
         (
             OLGA_CLAIMS,
             [
-                "list_tariffs",
+                "list_plans",
                 "get_subscriber_overview",
                 "search_kb",
                 "create_ticket",
             ],
         ),
         # A role the allowlist doesn't know sees nothing, whatever its scope.
-        ({"sub": "u_x", "role": "auditor", "scope": "tariffs:write"}, []),
+        ({"sub": "u_x", "role": "auditor", "scope": "plans:write"}, []),
     ],
 )
 def test_claims_decide_the_visible_tools(claims, expected_tool_names):
@@ -86,26 +86,26 @@ def test_claims_decide_the_visible_tools(claims, expected_tool_names):
         # An operation of the session's own, with ordinary arguments.
         (
             ANNA_CLAIMS,
-            ToolName.PREPARE_TARIFF_CHANGE,
-            {"tariff": "family"},
+            ToolName.PREPARE_PLAN_CHANGE,
+            {"plan": "family"},
             Decision(allowed=True),
         ),
         # Outside the allowlist: ben-readonly may not prepare a card.
         (
             BEN_CLAIMS,
-            ToolName.PREPARE_TARIFF_CHANGE,
-            {"tariff": "family"},
+            ToolName.PREPARE_PLAN_CHANGE,
+            {"plan": "family"},
             Decision(
                 allowed=False,
-                reason="operation_not_allowed:prepare_tariff_change",
+                reason="operation_not_allowed:prepare_plan_change",
             ),
         ),
         # A subscriber named in the arguments: the subject comes from the
         # token only.
         (
             ANNA_CLAIMS,
-            ToolName.PREPARE_TARIFF_CHANGE,
-            {"sub": "u_9b1c", "tariff": "family"},
+            ToolName.PREPARE_PLAN_CHANGE,
+            {"sub": "u_9b1c", "plan": "family"},
             Decision(allowed=False, reason="object_from_arguments:sub"),
         ),
         # A new phone is a contact value, not an identity.

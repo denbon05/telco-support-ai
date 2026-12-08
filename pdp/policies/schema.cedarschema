@@ -9,7 +9,7 @@
 // в политике (и сервис — синтезом reason).
 namespace Tel {
     type WriteInput = {
-        action: String,       // какое действие: tariff_change | service_toggle | contacts_update
+        action: String,       // какое действие: plan_change | addon_toggle | contacts_update
         pending_id: String,   // идентификатор карточки подтверждения
         details: String,      // аргументы действия — JSON-строка (для политики непрозрачны)
         guard_ok: Bool,    // verdikt guardrail-сервиса на этом ходу (fail-closed: false)
@@ -32,7 +32,7 @@ namespace Tel {
 
     // Синтетическое действие: «да» пользователя по конкретной карточке.
     // Разрешается, только если та же карточка была недавно подготовлена
-    // (см. tariff.dw); само по себе ничего не исполняет — но его событие
+    // (см. cards.dw); само по себе ничего не исполняет — но его событие
     // открывает путь к Execute.
     action "ConfirmCard" appliesTo {
         principal: [OAuthUser],

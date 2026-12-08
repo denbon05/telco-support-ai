@@ -27,7 +27,7 @@ OPERATION_DENIED = (
 )
 # Policy refusals name no internal service: the reason stays in the journals.
 # The number is the policy's limit of plan changes per session.
-SESSION_TARIFF_LIMIT = (
+SESSION_PLAN_CHANGE_LIMIT = (
     "You can change your plan at most twice in one chat. I can pass the "
     'request to an operator: just type "operator".'
 )
@@ -49,12 +49,12 @@ OUTPUT_REFUSED = (
     '"operator".'
 )
 
-TARIFF_CHANGED = (
+PLAN_CHANGED = (
     "Done: your plan changed from {before} to {after}, "
     f"{CURRENCY}{{price_after}}/month."
 )
-SERVICE_ENABLED = "Done: the {service} add-on is on."
-SERVICE_DISABLED = "Done: the {service} add-on is off."
+ADDON_ENABLED = "Done: the {addon} add-on is on."
+ADDON_DISABLED = "Done: the {addon} add-on is off."
 CONTACTS_UPDATED = (
     "Done: your contacts are updated, phone {phone}, email {email}."
 )
@@ -66,10 +66,10 @@ ACTION_DAILY_LIMIT = (
 ACTION_FAILED = 'I couldn\'t make the change. Reply "yes" to try again.'
 # Refusals at execution time: the state changed after the card was prepared.
 EXECUTION_REFUSALS: dict[str, str] = {
-    Outcome.SAME_TARIFF: "You're already on this plan, nothing to change.",
-    Outcome.TARIFF_NOT_AVAILABLE: "This plan is no longer available.",
-    Outcome.UNKNOWN_TARIFF: "There is no such plan.",
-    Outcome.UNKNOWN_SERVICE: "This add-on isn't available on your number.",
+    Outcome.SAME_PLAN: "You're already on this plan, nothing to change.",
+    Outcome.PLAN_NOT_AVAILABLE: "This plan is no longer available.",
+    Outcome.UNKNOWN_PLAN: "There is no such plan.",
+    Outcome.UNKNOWN_ADDON: "This add-on isn't available on your number.",
     Outcome.NOT_FOUND: "Subscriber not found, nothing has changed.",
 }
 
@@ -78,11 +78,9 @@ def build_execution_reply(result: ExecutionResult) -> str:
     """Return the reply for the outcome of an executed action."""
     outcome = result["outcome"]
     if outcome == Outcome.EXECUTED:
-        return TARIFF_CHANGED.format(**result)
+        return PLAN_CHANGED.format(**result)
     if outcome == Outcome.TOGGLED:
-        template = (
-            SERVICE_ENABLED if result.get("enabled") else SERVICE_DISABLED
-        )
+        template = ADDON_ENABLED if result.get("enabled") else ADDON_DISABLED
         return template.format(**result)
     if outcome == Outcome.UPDATED:
         return CONTACTS_UPDATED.format(**result)

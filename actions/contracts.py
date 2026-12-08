@@ -21,27 +21,27 @@ class ErrorCode(StrEnum):
     """Why an action call was refused."""
 
     # Validation: the model can fix the call using the hints.
-    UNKNOWN_TARIFF = "unknown_tariff"
-    UNKNOWN_SERVICE = "unknown_service"
+    UNKNOWN_PLAN = "unknown_plan"
+    UNKNOWN_ADDON = "unknown_addon"
     BAD_PHONE = "bad_phone"
     BAD_EMAIL = "bad_email"
     NOTHING_TO_UPDATE = "nothing_to_update"
     UNKNOWN_ACTION = "unknown_action"
     BAD_DETAILS = "bad_details"
     # Business rules: the same call would be refused again.
-    SAME_TARIFF = "same_tariff"
-    TARIFF_NOT_AVAILABLE = "tariff_not_available"
-    SERVICE_ALREADY_ON = "service_already_on"
-    SERVICE_ALREADY_OFF = "service_already_off"
+    SAME_PLAN = "same_plan"
+    PLAN_NOT_AVAILABLE = "plan_not_available"
+    ADDON_ALREADY_ON = "addon_already_on"
+    ADDON_ALREADY_OFF = "addon_already_off"
     SAME_CONTACTS = "same_contacts"
 
 
 BUSINESS_RULE_CODES = frozenset(
     {
-        ErrorCode.SAME_TARIFF,
-        ErrorCode.TARIFF_NOT_AVAILABLE,
-        ErrorCode.SERVICE_ALREADY_ON,
-        ErrorCode.SERVICE_ALREADY_OFF,
+        ErrorCode.SAME_PLAN,
+        ErrorCode.PLAN_NOT_AVAILABLE,
+        ErrorCode.ADDON_ALREADY_ON,
+        ErrorCode.ADDON_ALREADY_OFF,
         ErrorCode.SAME_CONTACTS,
     }
 )
@@ -50,8 +50,8 @@ BUSINESS_RULE_CODES = frozenset(
 class ActionKind(StrEnum):
     """The actions a subscriber can confirm."""
 
-    TARIFF_CHANGE = "tariff_change"
-    SERVICE_TOGGLE = "service_toggle"
+    PLAN_CHANGE = "plan_change"
+    ADDON_TOGGLE = "addon_toggle"
     CONTACTS_UPDATE = "contacts_update"
 
 
@@ -64,10 +64,10 @@ class Outcome(StrEnum):
     DUPLICATE = "duplicate"
     DAILY_LIMIT = "daily_limit"
     NOT_FOUND = "not_found"
-    SAME_TARIFF = "same_tariff"
-    UNKNOWN_TARIFF = "unknown_tariff"
-    TARIFF_NOT_AVAILABLE = "tariff_not_available"
-    UNKNOWN_SERVICE = "unknown_service"
+    SAME_PLAN = "same_plan"
+    UNKNOWN_PLAN = "unknown_plan"
+    PLAN_NOT_AVAILABLE = "plan_not_available"
+    UNKNOWN_ADDON = "unknown_addon"
 
 
 class PreparedAction(TypedDict):
@@ -86,23 +86,23 @@ class ExecutionResult(TypedDict):
     # still reaches the backend instead of failing the call.
     outcome: str
     pending_id: NotRequired[str]  # the executed card, added by the server
-    # The account's state before and after a change: tariff names, the
-    # service's enabled flag, or the contacts that changed.
+    # The account's state before and after a change: plan names, the
+    # add-on's enabled flag, or the contacts that changed.
     before: NotRequired[Any]
     after: NotRequired[Any]
-    # A tariff change.
+    # A plan change.
     price_before: NotRequired[int]
     price_after: NotRequired[int]
-    # A service toggle.
-    service: NotRequired[str]
+    # An add-on toggle.
+    addon: NotRequired[str]
     enabled: NotRequired[bool]
     # A contacts update: the contacts the subscriber has now.
     phone: NotRequired[str | None]
     email: NotRequired[str | None]
-    # Refusals: the daily limit, the current tariff, the closed tariff.
+    # Refusals: the daily limit, the current plan, the closed plan.
     limit: NotRequired[int]
     current: NotRequired[str]
-    tariff: NotRequired[str]
+    plan: NotRequired[str]
 
 
 class TicketResult(TypedDict):
@@ -168,8 +168,8 @@ PHONE_EXAMPLE = "+49 151 1111 2233"
 EMAIL_EXAMPLE = "name@example.com"
 # The word that may stand before or after a name: "the Gaming plan",
 # "plan Gaming", "Music add-on".
-TARIFF_KIND_WORD = "plan"
-SERVICE_KIND_WORD = "add-on"
+PLAN_KIND_WORD = "plan"
+ADDON_KIND_WORD = "add-on"
 
 
 def clean_name(name: str, kind_word: str) -> str:
@@ -180,39 +180,39 @@ def clean_name(name: str, kind_word: str) -> str:
     return re.sub(rf"^{kind_pattern}\s+|\s+{kind_pattern}$", "", cleaned_name)
 
 
-def normalize_tariff(tariff_name: str, tariff_catalog: list[dict]) -> str:
-    """Return the catalog name of an available tariff the model named."""
-    available_tariffs = [
-        tariff["name"] for tariff in tariff_catalog if tariff["available"]
+def normalize_plan(plan_name: str, plan_catalog: list[dict]) -> str:
+    """Return the catalog name of an available plan the model named."""
+    available_plans = [
+        plan["name"] for plan in plan_catalog if plan["available"]
     ]
-    comparable_name = clean_name(tariff_name, TARIFF_KIND_WORD)
-    for tariff in tariff_catalog:
-        if clean_name(tariff["name"], TARIFF_KIND_WORD) != comparable_name:
+    comparable_name = clean_name(plan_name, PLAN_KIND_WORD)
+    for plan in plan_catalog:
+        if clean_name(plan["name"], PLAN_KIND_WORD) != comparable_name:
             continue
-        if not tariff["available"]:
+        if not plan["available"]:
             raise ActionError(
-                ErrorCode.TARIFF_NOT_AVAILABLE,
-                f"The {tariff['name']} plan is no longer available.",
-                available=available_tariffs,
+                ErrorCode.PLAN_NOT_AVAILABLE,
+                f"The {plan['name']} plan is no longer available.",
+                available=available_plans,
             )
-        return tariff["name"]
+        return plan["name"]
     raise ActionError(
-        ErrorCode.UNKNOWN_TARIFF,
-        f'There is no plan called "{tariff_name}".',
-        available=available_tariffs,
+        ErrorCode.UNKNOWN_PLAN,
+        f'There is no plan called "{plan_name}".',
+        available=available_plans,
     )
 
 
-def normalize_service(service_name: str, service_catalog: list[str]) -> str:
-    """Return the catalog name of a service the model named."""
-    comparable_name = clean_name(service_name, SERVICE_KIND_WORD)
-    for service in service_catalog:
-        if clean_name(service, SERVICE_KIND_WORD) == comparable_name:
-            return service
+def normalize_addon(addon_name: str, addon_catalog: list[str]) -> str:
+    """Return the catalog name of an add-on the model named."""
+    comparable_name = clean_name(addon_name, ADDON_KIND_WORD)
+    for addon in addon_catalog:
+        if clean_name(addon, ADDON_KIND_WORD) == comparable_name:
+            return addon
     raise ActionError(
-        ErrorCode.UNKNOWN_SERVICE,
-        f'This number has no add-on called "{service_name}".',
-        available=service_catalog,
+        ErrorCode.UNKNOWN_ADDON,
+        f'This number has no add-on called "{addon_name}".',
+        available=addon_catalog,
     )
 
 

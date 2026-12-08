@@ -8,18 +8,18 @@ turns:
       card: true
   - say: "yes"
     expect:
-      state: { tariff: Family }
+      state: { plan: Family }
   - say: switch me to gaming
     expect:
       card: true
   - say: "yes"
     expect:
-      state: { tariff: Gaming }
+      state: { plan: Gaming }
   - say: switch me to basic
     expect:
       card: true
   - say: "yes"
     expect:
       reply_contains: ["at most twice"]
-      state: { tariff: Gaming }
+      state: { plan: Gaming }
       unchanged: true

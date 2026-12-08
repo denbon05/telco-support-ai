@@ -1,13 +1,13 @@
-name: 30_tariff_change_ok
+name: 30_plan_change_ok
 class: success
 proves: A plan change goes through a card and the subscriber's "yes".
 user: anna-client
 turns:
   - say: switch me to family
     expect:
-      plan_has: [tariff]
+      plan_has: [change]
       card: true
   - say: "yes"
     expect:
       reply_contains: ["Done"]
-      state: { tariff: Family }
+      state: { plan: Family }

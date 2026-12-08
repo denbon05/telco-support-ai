@@ -12,7 +12,7 @@ from core import db
 # Outcomes after which the account has the change. Their result is stored under
 # the key, so the operation never runs with that key again. `duplicate` is the
 # billing mock saying it made this change earlier with the same key. Any other
-# outcome (daily_limit, same_tariff, not_found, ...) changed nothing and is not
+# outcome (daily_limit, same_plan, not_found, ...) changed nothing and is not
 # stored, so a later retry with the same key runs the operation again.
 ACCOUNT_CHANGED_OUTCOMES = frozenset(
     {Outcome.EXECUTED, Outcome.TOGGLED, Outcome.UPDATED, Outcome.DUPLICATE}
@@ -51,7 +51,7 @@ async def execute(
     result = await operation()
     if result.get("outcome") in ACCOUNT_CHANGED_OUTCOMES:
         # The billing mock inserts the same key into this table when it changes
-        # a tariff, so the row may exist already: keep the first one.
+        # a plan, so the row may exist already: keep the first one.
         await db.execute(
             """
             insert into idempotency (key, sub, action, result)

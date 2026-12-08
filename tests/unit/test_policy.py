@@ -16,13 +16,13 @@ from pdp.service import (
 
 PRINCIPAL = 'Tel::OAuthUser::"u_4f2a"'
 RESOURCE = 'Tel::Gateway::"pdp"'
-TARIFF_DETAILS = '{"tariff": "Family"}'
+PLAN_DETAILS = '{"plan": "Family"}'
 
 
 def build_input(
     pending_id: str,
-    action: str = "tariff_change",
-    details: str = TARIFF_DETAILS,
+    action: str = "plan_change",
+    details: str = PLAN_DETAILS,
     *,
     guard_ok: bool = True,
     now: int = 0,
@@ -35,7 +35,7 @@ def build_input(
         "guard_ok": guard_ok,
         "sub": "u_4f2a",
         "role": "client",
-        "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+        "scopes": ["plans:read", "plans:write", "charges:read"],
         "now": now,
     }
 
@@ -47,7 +47,7 @@ def build_prepare_input(pending_id: str, **input_fields) -> dict:
 
 
 def build_card_requests(
-    pending_id: str, action: str = "tariff_change", yes_count: int = 1
+    pending_id: str, action: str = "plan_change", yes_count: int = 1
 ) -> list[tuple[str, dict]]:
     """Return a card's Prepare, then ConfirmCard and Execute for each "yes"."""
     policy_input = build_input(pending_id, action)
@@ -57,7 +57,7 @@ def build_card_requests(
     ]
 
 
-TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
+TWO_PLAN_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
 
 
 @pytest.mark.parametrize(
@@ -72,14 +72,14 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
             ],
             "Allow",
         ),
-        # The third distinct tariff card is over the limit.
-        ([*TWO_TARIFF_CHANGES, *build_card_requests("p_3")], "Deny"),
-        # A service toggle after the limit: the limit counts tariffs only.
+        # The third distinct plan card is over the limit.
+        ([*TWO_PLAN_CHANGES, *build_card_requests("p_3")], "Deny"),
+        # An add-on toggle after the limit: the limit counts plan changes only.
         (
             [
-                *TWO_TARIFF_CHANGES,
+                *TWO_PLAN_CHANGES,
                 *build_card_requests("p_3"),
-                *build_card_requests("p_4", action="service_toggle"),
+                *build_card_requests("p_4", action="addon_toggle"),
             ],
             "Allow",
         ),
@@ -89,7 +89,7 @@ TWO_TARIFF_CHANGES = [*build_card_requests("p_1"), *build_card_requests("p_2")]
                 ("Prepare", build_prepare_input("p_1")),
                 (
                     "ConfirmCard",
-                    build_input("p_1", details='{"tariff": "Gaming"}'),
+                    build_input("p_1", details='{"plan": "Gaming"}'),
                 ),
             ],
             "Deny",
@@ -160,7 +160,7 @@ def test_policy_decides_the_last_request(requests, expected_last_decision):
 ANNA_SUBJECT = {
     "sub": "u_4f2a",
     "role": "client",
-    "scopes": ["tariffs:read", "tariffs:write", "charges:read"],
+    "scopes": ["plans:read", "plans:write", "charges:read"],
 }
 
 

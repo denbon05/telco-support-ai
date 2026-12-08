@@ -17,7 +17,7 @@ from api.agents.llm import build_agent, run_agent
 from api.agents.workers import AGENT_SPECS
 
 # Only these agents may keep write access.
-ACTION_AGENTS = ("tariff", "tickets")
+ACTION_AGENTS = ("change", "tickets")
 MAX_PLAN_STEPS = 4
 
 AGENT_LIST = "\n".join(
@@ -25,8 +25,8 @@ AGENT_LIST = "\n".join(
     for agent_id, spec in AGENT_SPECS.items()
 )
 
-# A change goes to the tariff agent by what it asks for, not by the name: the
-# planner knows no names, and the tariff agent's tools check them against the
+# A change goes to the change agent by what it asks for, not by the name: the
+# planner knows no names, and the change agent's tools check them against the
 # number's add-ons. An unclear question goes to kb, not to no steps: with no
 # steps the editor answered with a greeting.
 PLANNER_RULES = f"""You are the planner of a mobile carrier's support chat.
@@ -44,7 +44,7 @@ Rules:
   each its own step, and keep the subscriber's own numbers out of the rule task.
 - A greeting or thanks: no steps.
 - A request to change something (switch a plan, turn an add-on on or off,
-  add, remove): a tariff step, even for a name you don't know. The tariff
+  add, remove): a change step, even for a name you don't know. The change
   agent checks the name.
 - A question you can't place: a kb step.
 - Use the conversation to resolve references like "the second one" or "it", and
@@ -67,9 +67,9 @@ Message: can I pause my number while I'm on holiday?
 Message: why is my bill higher than usual this month?
 {"reasoning": "This needs the subscriber's charges and the billing rules.", "steps": [{"agent_id": "data", "task": "show the latest charges", "access_mode": "read"}, {"agent_id": "kb", "task": "find the billing rules", "access_mode": "read"}]}
 Message: I want to switch to the gaming plan
-{"reasoning": "The subscriber asks to change the plan.", "steps": [{"agent_id": "tariff", "task": "switch the subscriber to the Gaming plan", "access_mode": "write"}]}
+{"reasoning": "The subscriber asks to change the plan.", "steps": [{"agent_id": "change", "task": "switch the subscriber to the Gaming plan", "access_mode": "write"}]}
 Message: turn on music
-{"reasoning": "The subscriber asks to turn on an add-on.", "steps": [{"agent_id": "tariff", "task": "turn on the Music add-on", "access_mode": "write"}]}
+{"reasoning": "The subscriber asks to turn on an add-on.", "steps": [{"agent_id": "change", "task": "turn on the Music add-on", "access_mode": "write"}]}
 Message: put me through to a real person
 {"reasoning": "The subscriber asks for a human.", "steps": [{"agent_id": "tickets", "task": "pass the request to an operator: the subscriber asks to be contacted", "access_mode": "write"}]}
 Message: thanks!

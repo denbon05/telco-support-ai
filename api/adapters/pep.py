@@ -93,7 +93,7 @@ class Pep:
     async def execute(self, card: Card, *, guard_ok: bool = True) -> Decision:
         """Ask whether the confirmed card may run."""
         # The policy allows a confirmed card before its deadline, unless it is
-        # the session's third distinct tariff change.
+        # the session's third distinct plan change.
         return await self.decide("Execute", card, guard_ok)
 
     async def decide(self, action: str, card: Card, guard_ok: bool) -> Decision:

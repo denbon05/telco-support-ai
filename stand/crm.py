@@ -56,7 +56,7 @@ def _require_role(*roles: str) -> tuple[str, dict]:
 
 @crm.tool()
 async def get_my_profile() -> dict:
-    """The calling subscriber's name, phone, email, balance, plan (tariff) and add-ons (services)."""
+    """The calling subscriber's name, phone, email, balance, plan and add-ons."""
     sub, _ = _subject()
     record = await store.subscriber(sub)
     if record is None:
@@ -66,36 +66,34 @@ async def get_my_profile() -> dict:
         "name": record["name"],
         "phone": record["phone"],
         "email": record["email"],
-        "tariff": record["tariff"],
+        "plan": record["plan"],
         "balance": float(record["balance"]),
-        "services": await store.subscriber_services(sub),
+        "addons": await store.subscriber_addons(sub),
     }
 
 
 @crm.tool()
-async def get_my_tariff() -> dict:
-    """The calling subscriber's current plan (tariff): name, monthly price, what it includes."""
+async def get_my_plan() -> dict:
+    """The calling subscriber's current plan: name, monthly price, what it includes."""
     sub, _ = _subject()
     record = await store.subscriber(sub)
     if record is None:
         return {"error": "not_found"}
-    tariff = await store.tariff(record["tariff"]) or {}
+    plan = await store.plan(record["plan"]) or {}
     return {
         "subscriber_id": sub,
-        "tariff": record["tariff"],
-        "price": tariff.get("price"),
-        "data_gb": tariff.get("data_gb"),
-        "includes": tariff.get("description"),
+        "plan": record["plan"],
+        "price": plan.get("price"),
+        "data_gb": plan.get("data_gb"),
+        "includes": plan.get("description"),
     }
 
 
 @crm.tool()
-async def list_tariffs() -> dict:
-    """The plans (tariffs) open for switching to, with price and contents (public data)."""
+async def list_plans() -> dict:
+    """The plans open for switching to, with price and contents (public data)."""
     return {
-        "tariffs": [
-            tariff for tariff in await store.tariffs() if tariff["available"]
-        ]
+        "plans": [plan for plan in await store.plans() if plan["available"]]
     }
 
 
@@ -113,5 +111,5 @@ async def get_subscriber_overview(subscriber_id: str) -> dict:
     return {
         "subscriber_id": subscriber_id,
         "name": record["name"],
-        "tariff": record["tariff"],
+        "plan": record["plan"],
     }

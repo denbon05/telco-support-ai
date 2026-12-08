@@ -8,7 +8,7 @@ from tests.integration.stub_pep import StubPep
 
 # What anna's token allows: the claims the issuer puts in it.
 ANNA_ALLOWLIST = permissions.allowlist_from_claims(
-    {"role": "client", "scope": "tariffs:read tariffs:write charges:read"}
+    {"role": "client", "scope": "plans:read plans:write charges:read"}
 )
 
 

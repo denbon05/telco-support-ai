@@ -30,17 +30,17 @@ class CountingOperation:
 @pytest.fixture
 def idempotency_key() -> str:
     """Return a key no other test uses: the tests share one database."""
-    return f"tariff_change:p_{uuid.uuid4().hex[:8]}"
+    return f"plan_change:p_{uuid.uuid4().hex[:8]}"
 
 
 def execute(
     idempotency_key: str, operation: Callable[[], Awaitable[dict]]
 ) -> idempotency.StoredResult:
-    """Run the operation under the key as anna's tariff change."""
+    """Run the operation under the key as anna's plan change."""
     return asyncio.run(
         await_with_pool(
             idempotency.execute(
-                idempotency_key, ANNA_SUB, "tariff_change", operation
+                idempotency_key, ANNA_SUB, "plan_change", operation
             )
         )
     )
@@ -69,7 +69,7 @@ def test_first_call_runs_the_operation_and_stores_its_result(idempotency_key):
     assert stored_result.result == {"outcome": "executed", "after": "Family"}
     assert fetch_stored_row(idempotency_key) == {
         "sub": ANNA_SUB,
-        "action": "tariff_change",
+        "action": "plan_change",
         "result": {"outcome": "executed", "after": "Family"},
     }
 
@@ -93,7 +93,7 @@ def test_retry_after_a_change_returns_the_stored_result_without_running(
     assert stored_result.result == {"outcome": outcome}
 
 
-@pytest.mark.parametrize("outcome", ["daily_limit", "same_tariff", "not_found"])
+@pytest.mark.parametrize("outcome", ["daily_limit", "same_plan", "not_found"])
 def test_retry_after_a_refusal_runs_the_operation(idempotency_key, outcome):
     """A refusal changed nothing, so the retry is not answered as a repeat."""
     execute(idempotency_key, CountingOperation({"outcome": outcome}))
@@ -125,15 +125,15 @@ def test_key_stored_by_the_billing_mock_does_not_fail_the_call(
     """The change happened, so the call must not end in an error."""
 
     # The billing mock writes the same key to this table when it changes a
-    # tariff, before idempotency.execute stores its own row.
-    async def change_tariff_like_billing() -> dict:
+    # plan, before idempotency.execute stores its own row.
+    async def change_plan_like_billing() -> dict:
         await db.execute(
             "insert into idempotency(key, sub, action, result)"
-            " values (%s, %s, 'tariff_change', '{}')",
+            " values (%s, %s, 'plan_change', '{}')",
             (idempotency_key, ANNA_SUB),
         )
         return {"outcome": "executed"}
 
-    stored_result = execute(idempotency_key, change_tariff_like_billing)
+    stored_result = execute(idempotency_key, change_plan_like_billing)
 
     assert stored_result.result == {"outcome": "executed"}

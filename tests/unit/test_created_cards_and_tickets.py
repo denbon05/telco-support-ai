@@ -55,8 +55,8 @@ def test_output_that_is_not_json_is_no_ticket():
 def test_card_is_found_among_other_tool_calls():
     """One prepare call that created a card is enough."""
     run = run_with(
-        (ToolName.GET_MY_TARIFF, {"tariff": "Basic"}),
-        (ToolName.PREPARE_TARIFF_CHANGE, {"card_created": True}),
+        (ToolName.GET_MY_PLAN, {"plan": "Basic"}),
+        (ToolName.PREPARE_PLAN_CHANGE, {"card_created": True}),
     )
 
     assert has_created_card(run)
@@ -80,23 +80,21 @@ def test_card_is_found_among_other_tool_calls():
         # A card among other tool calls.
         (
             run_with(
-                (ToolName.GET_MY_TARIFF, {"tariff": "Basic"}),
-                (ToolName.PREPARE_TARIFF_CHANGE, {"card_created": True}),
+                (ToolName.GET_MY_PLAN, {"plan": "Basic"}),
+                (ToolName.PREPARE_PLAN_CHANGE, {"card_created": True}),
             ),
             True,
         ),
         # A refusal from a prepare tool is not a card.
         (
-            run_with(
-                (ToolName.PREPARE_TARIFF_CHANGE, {"error": "same_tariff"})
-            ),
+            run_with((ToolName.PREPARE_PLAN_CHANGE, {"error": "same_plan"})),
             False,
         ),
         # A denied call stopped the run with a fixed report.
         (
             run_with(
                 (
-                    ToolName.PREPARE_TARIFF_CHANGE,
+                    ToolName.PREPARE_PLAN_CHANGE,
                     {
                         "error": "denied",
                         "reason": "guard_not_ok",
@@ -114,8 +112,8 @@ def test_runs_with_a_fixed_reply_skip_the_editor(run, expected_has_fixed_reply):
 
 
 def make_card(pending_id: str) -> Card:
-    """Return a tariff change card with this id."""
-    return Card(pending_id, "tariff_change", {}, {}, "sess_1", ANNA_SUB)
+    """Return a plan change card with this id."""
+    return Card(pending_id, "plan_change", {}, {}, "sess_1", ANNA_SUB)
 
 
 # After the agents, the turn must decide whether to show a card: only one the

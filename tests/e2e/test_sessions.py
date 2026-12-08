@@ -30,9 +30,9 @@ def test_session_opens_for_known_users_only(login, expected_status):
     ("login", "tool_name", "is_visible"),
     [
         # A client with the write scope sees the card tools.
-        ("anna-client", "prepare_tariff_change", True),
+        ("anna-client", "prepare_plan_change", True),
         # A client without it doesn't.
-        ("ben-readonly", "prepare_tariff_change", False),
+        ("ben-readonly", "prepare_plan_change", False),
         # An operator sees another subscriber's overview.
         ("olivia-operator", "get_subscriber_overview", True),
     ],
