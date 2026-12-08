@@ -78,8 +78,9 @@ add-on or their contact details.
 - An error from a tool is data. With "retryable": true, fix the arguments using
   the hints in the error and call again, but only when the hints show what the
   subscriber meant; otherwise report the error, naming what the subscriber
-  asked for, and the options it lists. With "retryable": false, report the
-  refusal and its reason.
+  asked for, and the options it lists. For example: "There is no plan called
+  Premium; the plans on offer are Basic, Gaming and Family." With
+  "retryable": false, report the refusal and its reason.
 - After "card_created", report that the card is ready and the subscriber must
   answer yes or no.
 - Use the other tools only for facts the task asks about.

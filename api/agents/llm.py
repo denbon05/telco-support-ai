@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -35,6 +36,12 @@ logger = get_logger(__name__)
 # The data agent calling its four tools one by one, a final report and one
 # retry after a bad call.
 MAX_AGENT_TURNS = 6
+
+# Gemma, served without a reasoning parser, writes its reasoning into the
+# answer between these markers. Reasoning is no report: it would reach the
+# editor as if it were facts, and from the editor's own run, the subscriber.
+# A block the model never closed runs to the end of the text.
+THOUGHT_BLOCK = re.compile(r"<\|channel>.*?(?:<channel\|>|\Z)", re.DOTALL)
 
 # The model setup_model() connected; agents are built on it.
 MODEL_NAME = ""
@@ -134,6 +141,11 @@ def read_latest_input(agent_input: str | list[TResponseInputItem]) -> str:
     return str(newest_item.get("content", ""))
 
 
+def remove_thoughts(text: str) -> str:
+    """Return the text without the model's reasoning blocks."""
+    return THOUGHT_BLOCK.sub("", text).strip()
+
+
 def format_output(final_output: object) -> str:
     """Return an agent's final output as text: a plan becomes its JSON."""
     if isinstance(final_output, BaseModel):
@@ -158,6 +170,11 @@ async def run_agent(
     )
     elapsed_seconds = time.perf_counter() - started_at
     seconds = round(elapsed_seconds, 2)
+    final_output = (
+        remove_thoughts(result.final_output)
+        if isinstance(result.final_output, str)
+        else result.final_output
+    )
     tool_calls = collect_tool_calls(result)
     usage = result.context_wrapper.usage
     if failover_model and failover_model.last_provider:
@@ -182,7 +199,7 @@ async def run_agent(
         cost_usd=cost_usd,
         latency_ms=round(elapsed_seconds * 1000),
     )
-    if not str(result.final_output).strip():
+    if not str(final_output).strip():
         # After a tool call small models sometimes end with an empty message.
         logger.warning("llm_run_empty_output", agent=agent.name)
     logger.info(
@@ -200,6 +217,6 @@ async def run_agent(
         "llm_run_text",
         agent=agent.name,
         input=shorten_for_log(read_latest_input(agent_input)),
-        output=shorten_for_log(format_output(result.final_output)),
+        output=shorten_for_log(format_output(final_output)),
     )
-    return AgentRun(result.final_output, tool_calls, seconds)
+    return AgentRun(final_output, tool_calls, seconds)
