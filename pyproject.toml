@@ -1,5 +1,5 @@
 [project]
-name = "telco-support-agent"
+name = "telco-support-ai"
 version = "0.1.0"
 description = "Policy-gated multi-agent support chat for a telecom operator"
 readme = "README.md"
