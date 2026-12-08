@@ -9,6 +9,7 @@ a token name the one server it is for.
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -26,6 +27,8 @@ logger = get_logger(__name__)
 # An even number: every turn adds a message and a reply, so the trimmed history
 # still starts with the subscriber.
 PLANNER_HISTORY_LIMIT = 20
+# How often the api looks for idle sessions to close.
+IDLE_CHECK_INTERVAL_SEC = 60
 
 
 def new_session_id() -> str:
@@ -56,6 +59,13 @@ class Session:
     # pass the idempotency check before either records its key.
     turn_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     session_id: str = field(default_factory=new_session_id)
+    # When a turn or a card press last started, by time.monotonic(): the
+    # idle sweep closes a session that has had none for a while.
+    last_active_at: float = field(default_factory=time.monotonic)
+
+    def mark_active(self) -> None:
+        """Record that a turn or a card press starts now."""
+        self.last_active_at = time.monotonic()
 
     def list_visible_tools(self) -> list[str]:
         """Return the tools of the session's servers its models may see."""
@@ -73,40 +83,16 @@ class Session:
         del self.planner_messages[:-PLANNER_HISTORY_LIMIT]
 
 
-# Open sessions by id, the least recently used first: get() moves a session
-# it finds to the end.
+# Open sessions by id. Each holds its MCP connections, about four sockets:
+# with no session ever closed, the backend ran out of the 256 open files macOS
+# allows a process after about 60 sessions.
 SESSIONS: dict[str, Session] = {}
-
-
-def pop_least_recent[T](items: dict[str, T], *, max_remaining: int) -> list[T]:
-    """Remove the oldest items until at most max_remaining are left; return them."""
-    removed_items = []
-    while len(items) > max_remaining:
-        # A dict keeps insertion order, so its first key is the oldest.
-        removed_items.append(items.pop(next(iter(items))))
-    return removed_items
 
 
 async def open_session(login: str) -> Session:
     user = config.USERS.get(login)
     if user is None:
         raise KeyError(f"unknown user: {login}")
-
-    # A session keeps its MCP connections open, about four sockets, and no
-    # client closes it. After about 60 sessions the backend ran out of the 256
-    # open files macOS allows a process and failed every new one. A demo
-    # limit is enough here; a real service would close a session when its
-    # client leaves or after it has been idle.
-    # Minus one: a place for the session being opened.
-    for closed_session in pop_least_recent(
-        SESSIONS, max_remaining=config.MAX_SESSIONS - 1
-    ):
-        await closed_session.mcp.close()
-        logger.info(
-            "session_closed",
-            session_id=closed_session.session_id,
-            reason="max_sessions",
-        )
 
     tokens = Tokens(login)
     pool = McpPool(tokens, resource_keys=("crm", "billing", "kb", "actions"))
@@ -140,8 +126,50 @@ async def open_session(login: str) -> Session:
 
 
 def get(session_id: str) -> Session | None:
-    """Return the open session; a found one becomes the most recently used."""
+    """Return the open session."""
+    return SESSIONS.get(session_id)
+
+
+async def close(session: Session, *, reason: str) -> None:
+    """Close the session's MCP connections and drop it from the PDP's memory."""
+    # A running turn finishes first: cut between the billing call and the
+    # audit record, an action would be done and unrecorded.
+    async with session.turn_lock:
+        await session.mcp.close()
+    await session.pep.close_pdp_session()
+    logger.info("session_closed", session_id=session.session_id, reason=reason)
+
+
+async def close_session(session_id: str) -> bool:
+    """Close the session and forget it; return whether it was open."""
+    # Forgotten before the wait for its turn, so no new message reaches it.
     session = SESSIONS.pop(session_id, None)
-    if session is not None:
-        SESSIONS[session_id] = session
-    return session
+    if session is None:
+        return False
+    await close(session, reason="client")
+    return True
+
+
+async def close_idle_sessions(*, idle_sec: float) -> None:
+    """Close the sessions with no activity for idle_sec; skip a running turn."""
+    now = time.monotonic()
+    # Forgotten all at once, with no await in between, so no message reaches
+    # a session after it was found idle.
+    idle_sessions = [
+        SESSIONS.pop(session_id)
+        for session_id, session in list(SESSIONS.items())
+        if now - session.last_active_at >= idle_sec
+        and not session.turn_lock.locked()
+    ]
+    for session in idle_sessions:
+        await close(session, reason="idle")
+
+
+async def sweep_idle_sessions() -> None:
+    """Close idle sessions every IDLE_CHECK_INTERVAL_SEC, until cancelled."""
+    while True:
+        await asyncio.sleep(IDLE_CHECK_INTERVAL_SEC)
+        try:
+            await close_idle_sessions(idle_sec=config.SESSION_IDLE_SEC)
+        except Exception as error:  # noqa: BLE001 -- one failed sweep must not stop the next ones
+            logger.error("idle_sweep_failed", error_type=type(error).__name__)

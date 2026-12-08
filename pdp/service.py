@@ -35,9 +35,10 @@ Caveats:
     Deny's reason from its own journal of the session.
 
 Every decision goes to the policy_events table in Postgres, with the exact
-input the policy read, the clock stamp included. A restart empties the memory:
-reopening a session replays its journaled inputs into a new authorizer, so its
-history, cards and limits come back. A decision that can't be journaled is a
+input the policy read, the clock stamp included. A restart empties the memory,
+and so does closing a session when the chat closes it: reopening a session
+replays its journaled inputs into a new authorizer, so its history, cards and
+limits come back. A decision that can't be journaled is a
 Deny, since an Allow missing from the journal would be lost on a restart.
 """
 
@@ -55,7 +56,7 @@ import uvicorn
 from dogwood import native
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from core import config, db
@@ -200,6 +201,22 @@ class PolicyService:
                 del self._sessions[session_id]
                 raise
         return session
+
+    async def close_session(self, session_id: str) -> bool:
+        """Drop the session from memory; return whether this process held it.
+
+        The journal stays, so a later request restores the session from it.
+        """
+        session = self._sessions.get(session_id)
+        if session is None:
+            return False
+        # A request that holds the session finishes first. One waiting for
+        # the lock finds the session gone and gets a 404, after which the PEP
+        # opens it again.
+        async with session.lock:
+            if self._sessions.get(session_id) is session:
+                del self._sessions[session_id]
+        return True
 
     async def _restore(self, session: Session) -> None:
         """Replay the session's journal into its authorizer, rebuild its state."""
@@ -507,6 +524,12 @@ async def confirm(request: Request) -> JSONResponse:
     return JSONResponse(result)
 
 
+async def close_session(request: Request) -> Response:
+    if not await SERVICE.close_session(request.path_params["session_id"]):
+        return JSONResponse({"error": "unknown_session"}, status_code=404)
+    return Response(status_code=204)
+
+
 @asynccontextmanager
 async def lifespan(_app: Starlette) -> AsyncIterator[None]:
     """Keep the database pool of the decision journal open while serving."""
@@ -519,6 +542,7 @@ def build_app() -> Starlette:
         routes=[
             Route("/health", health, methods=["GET"]),
             Route("/session", open_session, methods=["POST"]),
+            Route("/session/{session_id}", close_session, methods=["DELETE"]),
             Route("/authorize", authorize, methods=["POST"]),
             Route("/confirm", confirm, methods=["POST"]),
         ],

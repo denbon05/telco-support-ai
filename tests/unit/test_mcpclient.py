@@ -1,4 +1,4 @@
-"""The session's MCP connections recover from an expired token.
+"""The session's MCP connections: recovery from an expired token, refusals.
 
 Stub servers stand in for the MCP servers, so no services are needed.
 """
@@ -6,10 +6,13 @@ Stub servers stand in for the MCP servers, so no services are needed.
 import asyncio
 from typing import Self
 
+import pytest
+from mcp.shared.exceptions import MCPError
 from mcp.types import CallToolResult, TextContent
 
+from actions.contracts import McpErrorCode
 from api.adapters import mcp_client
-from api.adapters.mcp_client import McpPool
+from api.adapters.mcp_client import FORBIDDEN_CODE, McpPool
 
 EXPIRED_TOKEN = "expired-token"
 FRESH_TOKEN = "fresh-token"
@@ -75,3 +78,51 @@ def test_expired_token_is_issued_again_and_the_call_repeated(monkeypatch):
         "subscriber_id": "u_9b1c"
     }
     assert tokens.refreshed_resource_keys == ["crm"]
+
+
+class RefusingServer(StubServer):
+    """A server connection that refuses every call with a set error code."""
+
+    error_code = 0
+    # Every connection opened, the first one included.
+    opened_count = 0
+
+    async def __aenter__(self) -> Self:
+        RefusingServer.opened_count += 1
+        return self
+
+    async def call_tool(
+        self, _tool_name: str, _arguments: dict
+    ) -> CallToolResult:
+        raise MCPError(self.error_code, "refused")
+
+
+@pytest.mark.parametrize(
+    "error_code",
+    [
+        # A read server refuses the role.
+        FORBIDDEN_CODE,
+        # The action server refuses the action, e.g. an add-on not on sale.
+        McpErrorCode.ACTION_REFUSED,
+    ],
+)
+def test_refusal_reaches_the_caller_without_a_retry(monkeypatch, error_code):
+    """A refusal is no transport failure: no new token, no reconnect."""
+    monkeypatch.setattr(mcp_client, "MCPServerStreamableHttp", RefusingServer)
+    monkeypatch.setattr(RefusingServer, "error_code", error_code)
+    monkeypatch.setattr(RefusingServer, "opened_count", 0)
+    tokens = StubTokens()
+    pool = McpPool(tokens, resource_keys=("actions",))
+
+    async def call_a_refusing_server() -> None:
+        await pool.connect()
+        await pool.call(
+            resource_key="actions", tool_name="execute_action", args={}
+        )
+
+    with pytest.raises(MCPError) as refusal:
+        asyncio.run(call_a_refusing_server())
+
+    assert refusal.value.code == error_code
+    assert tokens.refreshed_resource_keys == []
+    assert RefusingServer.opened_count == 1

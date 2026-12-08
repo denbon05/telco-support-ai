@@ -9,7 +9,6 @@ from tests.e2e.clients import (
     GAMING_PLAN,
     YES_ANSWER,
     fetch_rows,
-    open_chat_session_id,
     press_card_button,
     read_card_state,
     read_policy_decisions,
@@ -19,9 +18,9 @@ from tests.e2e.clients import (
 
 
 @pytest.mark.usefixtures("clean_mocks")
-def test_yes_executes_the_card_once(prepare_card):
+def test_yes_executes_the_card_once(prepare_card, open_session):
     """A typed "yes" changes the plan; the card's button then finds no card."""
-    session_id = open_chat_session_id("anna-client")
+    session_id = open_session("anna-client").json()["session_id"]
     pending_id = prepare_card(
         session_id=session_id,
         login="anna-client",

@@ -105,3 +105,20 @@ def test_restarted_pdp_keeps_the_session_for_its_subject_only():
                 )
             )
         )
+
+
+def test_closed_session_is_restored_by_the_next_open():
+    """Closing drops the session from memory; its journal brings it back."""
+    service = PolicyService()
+
+    async def close_between_confirm_and_execute() -> tuple[bool, dict]:
+        await ask_service(service, build_card_requests("p_1")[:2])
+        is_closed = await service.close_session(SESSION_ID)
+        with pytest.raises(KeyError):
+            await service.execute(SESSION_ID, build_input("p_1"))
+        [answer] = await ask_service(service, [("Execute", build_input("p_1"))])
+        return is_closed, answer
+
+    assert asyncio.run(
+        await_with_pool(close_between_confirm_and_execute())
+    ) == (True, {"decision": "Allow", "reason": ""})

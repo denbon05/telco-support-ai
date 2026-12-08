@@ -53,9 +53,9 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 
 TOKEN_TTL_SEC = int(os.environ.get("TOKEN_TTL_SEC", "3600"))
 CARD_TTL_SEC = int(os.environ.get("CARD_TTL_SEC", "120"))
-# The most chat sessions the backend keeps open; a new one closes the least
-# recently used. A demo limit, see api/sessions.py.
-MAX_SESSIONS = int(os.environ.get("MAX_SESSIONS", "32"))
+# Seconds without a turn or a card press after which the api closes a chat
+# session.
+SESSION_IDLE_SEC = int(os.environ.get("SESSION_IDLE_SEC", "1800"))
 BUDGET_USD = float(os.environ.get("BUDGET_USD", "0.5"))
 
 # The carrier's currency: plans, add-ons, balances and charges are in it.

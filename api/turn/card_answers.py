@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from actions.contracts import (
     ActionKind,
@@ -305,10 +306,19 @@ async def apply_message_to_card(
     return await apply_card_answer(turn, latest_card, answer)
 
 
+@dataclass(frozen=True)
+class AnsweredCard:
+    """The reply to an answer given to a card by its id, and the card's state."""
+
+    reply: str
+    # The state the answer left the card in.
+    state: CardState
+
+
 async def decide_card(
     session: Session, pending_id: str, answer: CardAnswer
-) -> str | None:
-    """Apply an answer to the session's card with this id and return the reply.
+) -> AnsweredCard | None:
+    """Apply an answer to the session's card with this id.
 
     Return None if the session has no such card to answer.
     """
@@ -319,13 +329,21 @@ async def decide_card(
         # check tells whether the guardrail answers now, on the turn that
         # executes.
         if not await is_input_safe(turn, ANSWER_MESSAGES[answer]):
-            return messages.INPUT_REFUSED
-        # The id names the card exactly; the same rules as for a typed answer
-        # decide what the press does.
-        card = await cards.find_card(session.session_id, pending_id)
-        reply = await apply_card_answer(turn, card, answer)
-        if reply is None:
+            reply = messages.INPUT_REFUSED
+        else:
+            # The id names the card exactly; the same rules as for a typed
+            # answer decide what the press does.
+            card = await cards.find_card(session.session_id, pending_id)
+            reply = await apply_card_answer(turn, card, answer)
+            if reply is None:
+                return None
+            # The planner sees the press as a typed "yes" or "no" and its
+            # reply.
+            session.remember_turn(ANSWER_MESSAGES[answer], reply)
+        # Read again: a "yes" settles the card only once the account has the
+        # change, so one the policy or the action server refused leaves it
+        # pending.
+        answered_card = await cards.find_card(session.session_id, pending_id)
+        if answered_card is None:
             return None
-        # The planner sees the press as a typed "yes" or "no" and its reply.
-        session.remember_turn(ANSWER_MESSAGES[answer], reply)
-        return reply
+        return AnsweredCard(reply=reply, state=answered_card.state)

@@ -249,19 +249,23 @@ async def run_scenario(
     session_id = response.json()["session_id"]
     sub = config.USERS[scenario["user"]].sub
 
-    for turn in scenario["turns"]:
-        before = await take_snapshot(http, sub)
-        events = await send_message(http, session_id, turn["say"])
-        after = await take_snapshot(http, sub)
-        turn_record = TurnRecord(
-            turn["say"], events, list_changes(before, after)
-        )
-        turn_record.failure = find_failure(
-            turn.get("expect") or {}, turn_record, after
-        )
-        record.turns.append(turn_record)
-        if turn_record.failure:
-            return
+    try:
+        for turn in scenario["turns"]:
+            before = await take_snapshot(http, sub)
+            events = await send_message(http, session_id, turn["say"])
+            after = await take_snapshot(http, sub)
+            turn_record = TurnRecord(
+                turn["say"], events, list_changes(before, after)
+            )
+            turn_record.failure = find_failure(
+                turn.get("expect") or {}, turn_record, after
+            )
+            record.turns.append(turn_record)
+            if turn_record.failure:
+                return
+    finally:
+        # Each session holds its MCP connections until it is closed.
+        await http.delete(f"{config.BACKEND_URL}/api/session/{session_id}")
 
 
 def print_summary(records: Sequence[ScenarioRecord]) -> None:

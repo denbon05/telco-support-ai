@@ -7,8 +7,8 @@ every call.
 
 A call is retried once: after a transport failure or a 401 for an expired
 token, the token is issued anew, the connection reopened and the call made
-again. A role refusal (forbidden) is not a transport failure: it reaches the
-caller as it is.
+again. A server's refusal, by role or of an action, is not a transport
+failure: it reaches the caller as it is.
 """
 
 from __future__ import annotations
@@ -20,12 +20,16 @@ from agents.mcp import MCPServerStreamableHttp
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent, Tool
 
+from actions.contracts import McpErrorCode
 from core import config
 from core.logging import get_logger
 
 logger = get_logger(__name__)
 
+# The stand's read servers refuse a role with this code.
 FORBIDDEN_CODE = -32003
+# The servers' own refusals: a repeat of the call would get the same answer.
+REFUSAL_CODES = frozenset({FORBIDDEN_CODE, McpErrorCode.ACTION_REFUSED})
 
 
 def _client_factory(headers=None, timeout=None, auth=None, **kwargs):
@@ -98,16 +102,17 @@ class McpPool:
     ) -> dict:
         """Call a tool; after a transport failure, reconnect and retry once.
 
-        A 401 for an expired token counts as a transport failure. The tool's
-        own refusals, such as forbidden for a role, are raised as they are.
+        A 401 for an expired token counts as a transport failure. The
+        servers' own refusals, of a role or of an action, are raised as they
+        are.
         """
         try:
             return await self._call_once(
                 resource_key=resource_key, tool_name=tool_name, args=args
             )
         except MCPError as error:
-            if getattr(error, "code", None) == FORBIDDEN_CODE:
-                raise  # the tool's own refusal, e.g. by role: not transport
+            if error.code in REFUSAL_CODES:
+                raise  # the server's own refusal: not transport
             return await self._recover_and_retry(
                 resource_key=resource_key, tool_name=tool_name, args=args
             )

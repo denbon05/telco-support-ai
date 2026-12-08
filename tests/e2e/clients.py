@@ -130,11 +130,10 @@ def open_chat_session(login: str) -> httpx2.Response:
         )
 
 
-def open_chat_session_id(login: str) -> str:
-    """Open a chat session for the user and return its id."""
-    response = open_chat_session(login)
-    response.raise_for_status()
-    return response.json()["session_id"]
+def close_chat_session(session_id: str) -> httpx2.Response:
+    """Ask the api to close the chat session."""
+    with build_http_client() as http:
+        return http.delete(f"{config.BACKEND_URL}/api/session/{session_id}")
 
 
 def send_chat_message(session_id: str, message: str) -> list[dict]:
