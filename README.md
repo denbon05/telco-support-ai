@@ -27,7 +27,7 @@ after the subscriber confirms a card that shows exactly what will change.
   Dogwood policies evaluated by a separate decision service. If the service is
   unreachable, actions are closed.
 - **A guardrail that fails closed for writes.** Text is checked before and after
-  the model, by rules and, with `GUARDRAIL_MODEL=1`, by the
+  the model, by rules and by the
   [HiveTraceGuard-Pro](https://huggingface.co/hivetrace/HiveTraceGuard-Pro)
   classifier. If the guardrail is down, reading still works and actions stop.
 - **A full audit trail.** Actions, refusals, model calls and tool calls share a
@@ -85,8 +85,9 @@ takes over when the first fails. `.env.example` shows the Gemini API free tier.
 provider's price per million tokens: every model call records its cost in USD.
 
 Then start the other processes, each in its own terminal: `make api`,
-`make actions`, `make pdp` and `make guardrail` (`GUARDRAIL_MODEL=1 make
-guardrail` adds the model; its first start downloads about 1.2 GB of weights).
+`make actions`, `make pdp` and `make guardrail` (its first start downloads
+about 1.2 GB of model weights; `GUARDRAIL_MODEL=0 make guardrail` runs the
+rules alone).
 Or start all five at once with `make up`: a [tmux](https://github.com/tmux/tmux)
 session with a pane per process (`make down` stops them and the database).
 Open http://127.0.0.1:8100 and pick a demo user:

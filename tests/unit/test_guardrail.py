@@ -10,8 +10,8 @@ import httpx2
 import pytest
 
 from guardrail import service
+from guardrail.classifier import ChatMessage
 from guardrail.service import (
-    ChatMessage,
     CheckMode,
     UnsafeCategory,
     find_unsafe_category,

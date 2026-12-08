@@ -77,7 +77,7 @@ seed:
 	uv run python -m stand.seed
 
 # Postgres, then the five services below in one tmux session, a pane each:
-# GUARDRAIL_MODEL=1 make up passes the variable on to them.
+# GUARDRAIL_MODEL=0 make up passes the variable on to them.
 up: infra
 	./scripts/up.sh
 
@@ -117,7 +117,7 @@ S ?=
 scenarios:
 	uv run python -m scripts.run_scenarios $(S)
 
-# Needs the guardrail-model group (make install); downloads the weights once.
+# Downloads the model weights once.
 compare-guardrail:
 	uv run python -m scripts.compare_guardrail_engines
 

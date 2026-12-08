@@ -1149,6 +1149,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "starlette" },
     { name = "structlog" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
+    { name = "transformers" },
     { name = "uvicorn" },
 ]
 
@@ -1159,11 +1162,6 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "testcontainers" },
-]
-guardrail-model = [
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
-    { name = "transformers" },
 ]
 
 [package.metadata]
@@ -1181,6 +1179,9 @@ requires-dist = [
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "starlette", specifier = "==1.7.0" },
     { name = "structlog", specifier = "==26.1.0" },
+    { name = "torch", marker = "sys_platform != 'linux'", specifier = "==2.15.0" },
+    { name = "torch", marker = "sys_platform == 'linux'", specifier = "==2.15.0", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "transformers", specifier = "==5.24.1" },
     { name = "uvicorn", specifier = "==0.54.0" },
 ]
 
@@ -1191,11 +1192,6 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.15.0" },
-]
-guardrail-model = [
-    { name = "torch", marker = "sys_platform != 'linux'", specifier = "==2.15.0" },
-    { name = "torch", marker = "sys_platform == 'linux'", specifier = "==2.15.0", index = "https://download.pytorch.org/whl/cpu" },
-    { name = "transformers", specifier = "==5.24.1" },
 ]
 
 [[package]]

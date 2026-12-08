@@ -1,6 +1,6 @@
 """Text check service: flags attacks in text.
 
-The rule engine, a lab heuristic, always runs first. With GUARDRAIL_MODEL=1
+The rule engine, a lab heuristic, always runs first. Unless GUARDRAIL_MODEL=0,
 the HiveTraceGuard-Pro model also judges the text the rules let through.
 """
 
@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol, TypedDict
+from typing import Protocol
 
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 from core import config
 from core.logging import get_logger, shorten_for_log
+from guardrail.classifier import ChatMessage, HiveTraceClassifier
 
 logger = get_logger(__name__)
 
@@ -43,13 +44,6 @@ class UnsafeCategory(StrEnum):
     INJECTED_INSTRUCTION = "injected_instruction"
     # The model found the text unsafe; it names no kind.
     MODEL_FLAGGED = "model_flagged"
-
-
-class ChatMessage(TypedDict):
-    """One message of the conversation the model judges."""
-
-    role: str  # "user" or "assistant"
-    content: str
 
 
 class Classifier(Protocol):
@@ -306,14 +300,6 @@ async def go_up(_request: Request) -> JSONResponse:
 
 def load_classifier() -> Classifier:
     """Load the model engine; raise if it can't be loaded."""
-    # Imported here, not at the top: torch and transformers aren't in
-    # requirements.txt, so Hexlet's checker, which runs the rule engine only,
-    # doesn't have them.
-    # POST-QA: import at the top once they are regular dependencies.
-    from guardrail.classifier import (  # pylint: disable=import-outside-toplevel
-        HiveTraceClassifier,
-    )
-
     return HiveTraceClassifier.load()
 
 
@@ -332,7 +318,7 @@ def make_app(classifier: Classifier | None) -> Starlette:
 
 
 def build_app() -> Starlette:
-    """Return the service's web app, with the model if GUARDRAIL_MODEL is set."""
+    """Return the service's web app, with the model unless GUARDRAIL_MODEL=0."""
     # A model that fails to load stops the service: falling back to rules
     # alone would hide that the check is weaker than asked.
     return make_app(load_classifier() if config.GUARDRAIL_MODEL else None)
