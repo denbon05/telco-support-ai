@@ -1,4 +1,4 @@
-# Telco Support Agent
+# Telco Support AI
 
 A support chat for a mobile carrier's website, built from several narrow AI
 agents. It answers subscribers' questions about their plan, charges and rules
@@ -7,11 +7,7 @@ after the subscriber confirms a card that shows exactly what will change.
 
 [![ci](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/denbon05/telco-support-ai/actions/workflows/ci.yml)
 
-> **Status:** accepted; being reworked into its final form (a layered
-> layout). The stand, the checks, the agents, actions,
-> policies and the guardrail run; the end-to-end scenarios pass, and the
-> whole contour passed [acceptance](docs/reports/acceptance.md), a switch to
-> a second LLM provider included.
+![Anna asks about her plan, switches to Family through a confirmation card and confirms it](docs/assets/demo.gif)
 
 ## Highlights
 
@@ -41,7 +37,7 @@ after the subscriber confirms a card that shows exactly what will change.
 
 ```mermaid
 flowchart LR
-    chat[Web chat] --> api[Backend and orchestrator :8000]
+    chat[Web chat] --> api[API :8000]
     api --> llm[LLM, OpenAI-compatible API]
     api --> guard[Guardrail :8300]
     api --> pdp[Policy decision service :9100]
@@ -55,13 +51,49 @@ flowchart LR
 
 The stand (port 8100) hosts the web chat, the read-only MCP servers, the REST
 mocks of the carrier's systems and the token issuer. Everything else talks to
-it the way it would talk to real business systems. Terms are explained in the
-[glossary](docs/glossary.md).
+it the way it would talk to real business systems.
+
+A turn, in five steps:
+
+1. The guardrail checks the subscriber's message. If a confirmation card is
+   waiting, code reads the answer ("yes", "no", "operator") and acts on it,
+   with no model involved.
+2. The planner proposes which narrow agents to run; code drops any step the
+   subscriber's role doesn't allow.
+3. The agents call MCP tools with the subscriber's token. A change only
+   prepares a card, and the policy service must allow each stage of it.
+4. The editor writes the reply from the agents' reports, citing the
+   knowledge base; the guardrail checks it before it goes out.
+5. The reply and any card stream to the browser. A "yes" to the card
+   executes the change once, under an idempotency key.
+
+[docs/architecture.md](docs/architecture.md) and
+[docs/decisions.md](docs/decisions.md) go into the details and the reasons;
+terms are in the [glossary](docs/glossary.md).
+
+## Project layout
+
+```
+api/         the chat backend: HTTP routes, sessions, turn logic, agents,
+             adapters to the other services, repositories
+actions/     MCP server that prepares and executes changes to an account
+pdp/         policy decision service and its Dogwood policies
+guardrail/   text checks: rules and the HiveTraceGuard-Pro model
+stand/       the simulated carrier: CRM, billing and knowledge base MCP
+             servers, REST mocks, the token issuer, the web chat
+core/        what several processes share: config, database, logging,
+             token checks
+db/          the schema
+data/        demo data, knowledge base articles, scenario dialogs
+tests/       unit, integration (Testcontainers) and e2e tests
+```
 
 ## Stack
 
 Python 3.12, OpenAI Agents SDK, MCP over streamable HTTP, FastAPI, PostgreSQL 16
-with pgvector, Dogwood policies, PyJWT (RS256), uv, ruff, basedpyright.
+with pgvector (async psycopg pool), Dogwood policies, PyJWT (RS256),
+Transformers (HiveTraceGuard-Pro), uv, ruff, basedpyright, pytest with
+Testcontainers.
 
 ## Quick start
 
@@ -108,7 +140,8 @@ Open http://127.0.0.1:8100 and pick a demo user:
   `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock` first.
   `make test-unit` and `make test-integration` run one folder.
 - `make e2e` runs the end-to-end tests on the running stack: start it with
-  `make up` first. They need no model, and CI doesn't run them.
+  `make up` first. They need no model; CI runs them on every pull request
+  against a fresh stack.
 - `make scenarios` runs end-to-end dialogs from `data/dialogs/` on a live model
   and checks each turn's events and what it changed in the mocks; an attack or
   a refusal must change nothing. A full run writes
@@ -124,4 +157,9 @@ Open http://127.0.0.1:8100 and pick a demo user:
 
 Built as a project of the [Hexlet LLM developer program](https://ru.hexlet.io/programs/llm-developer).
 The stand comes from the course starter template. The project passed the
-course's automated checks and its mentor review.
+course's automated checks and its mentor review, and was then reworked into
+this layout, in English.
+
+## License
+
+[MIT](LICENSE)
