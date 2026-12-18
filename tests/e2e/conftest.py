@@ -23,7 +23,7 @@ from tests.e2e.clients import (
 # A URL of each service that answers 200 while the service is up. The action
 # server has no health endpoint: its resource metadata serves as one.
 HEALTH_URL_BY_SERVICE = {
-    "stand": f"{config.STAND_URL}/health",
+    "mock-carrier": f"{config.MOCK_CARRIER_URL}/health",
     "api": f"{config.BACKEND_URL}/api/health",
     "actions": f"{config.ACTIONS_URL}/.well-known/oauth-protected-resource/actions",
     "pdp": f"{config.PDP_URL}/health",

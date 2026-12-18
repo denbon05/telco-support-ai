@@ -65,7 +65,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
-# The web chat is served by the stand, on another port.
+# The web chat is served by the mock carrier, on another port.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

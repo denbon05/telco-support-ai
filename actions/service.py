@@ -37,7 +37,9 @@ async def request_mock(
     """Send one request to a REST mock and return its JSON body."""
     # trust_env=False: a system proxy must not intercept calls to 127.0.0.1.
     async with httpx2.AsyncClient(
-        base_url=config.STAND_URL, trust_env=False, timeout=MOCK_TIMEOUT_SEC
+        base_url=config.MOCK_CARRIER_URL,
+        trust_env=False,
+        timeout=MOCK_TIMEOUT_SEC,
     ) as http:
         response = await http.request(method, path, params=params, json=body)
     response.raise_for_status()

@@ -7,8 +7,8 @@ lifetime, the session's.
 
 When a token expires mid-dialog, the next call gets a 401, the client gets a
 new token from the issuer and retries; the subscriber notices nothing.
-force_short() is a stand command for the demo: it reissues every token with
-a one-second lifetime.
+force_short() is a demo-only command: it reissues every token with a
+one-second lifetime.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ class Tokens:
         return token
 
     async def force_short(self) -> None:
-        """Reissue every token with a one-second lifetime: a stand command."""
+        """Reissue every token with a one-second lifetime: a demo command."""
         for key in list(self._tokens):
             await self._request(key, ttl_sec=1)
 

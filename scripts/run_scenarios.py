@@ -129,7 +129,7 @@ def build_http_client() -> httpx2.AsyncClient:
 
 async def reset_mocks(http: httpx2.AsyncClient) -> None:
     """Restore the mocks' demo data."""
-    response = await http.post(f"{config.STAND_URL}/mock/admin/reset")
+    response = await http.post(f"{config.MOCK_CARRIER_URL}/mock/admin/reset")
     response.raise_for_status()
 
 
@@ -153,7 +153,7 @@ async def send_message(
 
 async def take_snapshot(http: httpx2.AsyncClient, sub: str) -> dict:
     """Return what a turn may change in the subscriber's mocks."""
-    mock_url = f"{config.STAND_URL}/mock"
+    mock_url = f"{config.MOCK_CARRIER_URL}/mock"
     subscriber = (
         await http.get(f"{mock_url}/crm/subscriber", params={"sub": sub})
     ).json()

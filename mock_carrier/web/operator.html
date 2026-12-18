@@ -25,10 +25,10 @@
   </table>
 </main>
 <script>
-const STAND = 'http://127.0.0.1:8100';
+const MOCK_CARRIER_URL = 'http://127.0.0.1:8100';
 const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 async function load() {
-  const r = await fetch(`${STAND}/mock/tickets`);
+  const r = await fetch(`${MOCK_CARRIER_URL}/mock/tickets`);
   const data = await r.json();
   document.getElementById('rows').innerHTML = (data.tickets || []).map(t => `
     <tr><td>${t.id}</td><td>${t.sub}</td><td>${esc(t.subject)}</td>

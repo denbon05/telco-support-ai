@@ -1,13 +1,13 @@
-"""The stand: the simulated carrier's services in one process.
+"""The mock carrier: the simulated carrier's services in one process.
 
-    python -m stand.app        # http://127.0.0.1:8100
+    python -m mock_carrier.app        # http://127.0.0.1:8100
 
-Inside:
+Inside, with the module of this package that serves each path:
 
-  /token, /jwks.json            the demo token issuer (stand/issuer.py)
-  /crm/mcp /billing/mcp /kb/mcp the read MCP servers (stand/crm|billing|kb.py)
-  /mock/...                     REST mocks of the CRM, billing, tickets (stand/rest.py)
-  /                             the web chat (stand/web/index.html) and the operator page
+  /token, /jwks.json            the demo token issuer (issuer.py)
+  /crm/mcp /billing/mcp /kb/mcp the read MCP servers (crm|billing|kb.py)
+  /mock/...                     REST mocks of CRM, billing, tickets (rest.py)
+  /                             the web chat and the operator page (web/)
 
 Each read MCP server checks the Bearer token itself: the SDK's middleware,
 set up by core.server_auth, answers 401 with a WWW-Authenticate header that
@@ -30,14 +30,14 @@ from starlette.staticfiles import StaticFiles
 
 from core import config, db
 from core.server_auth import build_root_metadata_routes
-from stand import billing, crm, kb, rest
-from stand.issuer import issuer_routes
+from mock_carrier import billing, crm, kb, rest
+from mock_carrier.issuer import issuer_routes
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
 async def health(request: Request) -> JSONResponse:
-    return JSONResponse({"status": "ok", "service": "stand"})
+    return JSONResponse({"status": "ok", "service": "mock-carrier"})
 
 
 @asynccontextmanager
@@ -73,6 +73,6 @@ if __name__ == "__main__":
     uvicorn.run(
         build_app(),
         host="127.0.0.1",
-        port=config.STAND_PORT,
+        port=config.MOCK_CARRIER_PORT,
         log_level="warning",
     )

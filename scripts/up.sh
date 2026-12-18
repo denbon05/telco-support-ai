@@ -6,7 +6,7 @@
 set -eu
 
 session=telco
-services="stand api actions pdp guardrail"
+services="mock-carrier api actions pdp guardrail"
 
 if ! tmux has-session -t "$session" 2>/dev/null; then
     # A tmux server that is already running doesn't see this shell's

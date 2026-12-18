@@ -18,9 +18,9 @@ from mcp.shared.exceptions import MCPError
 
 from core.config import RESOURCE_URI_BY_KEY
 from core.server_auth import make_mcp_server
-from stand import store
+from mock_carrier import store
 
-FORBIDDEN_CODE = -32003  # the stand's own code: the role doesn't fit
+FORBIDDEN_CODE = -32003  # the mock carrier's own code: the role doesn't fit
 
 crm = make_mcp_server(
     "crm",

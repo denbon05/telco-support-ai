@@ -49,9 +49,9 @@ flowchart LR
     mocks --> db[(PostgreSQL + pgvector)]
 ```
 
-The stand (port 8100) hosts the web chat, the read-only MCP servers, the REST
-mocks of the carrier's systems and the token issuer. Everything else talks to
-it the way it would talk to real business systems.
+The mock carrier (port 8100) hosts the web chat, the read-only MCP servers,
+the REST mocks of the carrier's systems and the token issuer. Everything else
+talks to it the way it would talk to real business systems.
 
 A turn, in five steps:
 
@@ -74,18 +74,18 @@ terms are in the [glossary](docs/glossary.md).
 ## Project layout
 
 ```
-api/         the chat backend: HTTP routes, sessions, turn logic, agents,
-             adapters to the other services, repositories
-actions/     MCP server that prepares and executes changes to an account
-pdp/         policy decision service and its Dogwood policies
-guardrail/   text checks: rules and the HiveTraceGuard-Pro model
-stand/       the simulated carrier: CRM, billing and knowledge base MCP
-             servers, REST mocks, the token issuer, the web chat
-core/        what several processes share: config, database, logging,
-             token checks
-db/          the schema
-data/        demo data, knowledge base articles, scenario dialogs
-tests/       unit, integration (Testcontainers) and e2e tests
+api/           the chat backend: HTTP routes, sessions, turn logic, agents,
+               adapters to the other services, repositories
+actions/       MCP server that prepares and executes changes to an account
+pdp/           policy decision service and its Dogwood policies
+guardrail/     text checks: rules and the HiveTraceGuard-Pro model
+mock_carrier/  the simulated carrier: CRM, billing and knowledge base MCP
+               servers, REST mocks, the token issuer, the web chat
+core/          what several processes share: config, database, logging,
+               token checks
+db/            the schema
+data/          demo data, knowledge base articles, scenario dialogs
+tests/         unit, integration (Testcontainers) and e2e tests
 ```
 
 ## Stack
@@ -108,7 +108,7 @@ make install          # dependencies via uv
 cp .env.example .env  # set LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
 make infra            # PostgreSQL + pgvector in Docker
 make migrate seed     # schema and demo data
-make stand            # the stand on :8100; keep it running
+make mock-carrier     # the mock carrier on :8100; keep it running
 ```
 
 Optional: the `LLM_SECONDARY_*` values in `.env` add a second provider that
@@ -156,7 +156,7 @@ Open http://127.0.0.1:8100 and pick a demo user:
 ## Background
 
 Built as a project of the [Hexlet LLM developer program](https://ru.hexlet.io/programs/llm-developer).
-The stand comes from the course starter template. The project passed the
+The mock carrier comes from the course starter template. The project passed the
 course's automated checks and its mentor review, and was then reworked into
 this layout, in English.
 

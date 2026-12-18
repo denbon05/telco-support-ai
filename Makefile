@@ -1,6 +1,7 @@
 .PHONY: help install setup test test-unit test-integration lint typecheck \
-	format infra infra-stop migrate seed up down stand api actions pdp \
-	guardrail snapshot e2e scenarios compare-guardrail trace reset inspect-mcp
+	format infra infra-stop migrate seed up down mock-carrier api actions \
+	pdp guardrail snapshot e2e scenarios compare-guardrail trace reset \
+	inspect-mcp
 
 # DEBUG: shows model texts and tool outputs,
 # personal data included, so it is for development only.
@@ -15,7 +16,7 @@ help:
 	@echo "make seed       - demo data and the knowledge base into Postgres"
 	@echo "make up         - everything at once: infra and five services in tmux (session telco)"
 	@echo "make down       - stop the five services and the containers"
-	@echo "make stand      - the stand: issuer, read MCP servers, mocks, web chat (:8100)"
+	@echo "make mock-carrier - the mock carrier: issuer, read MCP servers, mocks, web chat (:8100)"
 	@echo "make api        - chat backend: agents, cards, SSE (:8000)"
 	@echo "make actions    - action MCP server (:8220)"
 	@echo "make pdp        - policy decision point with Dogwood policies (:9100)"
@@ -56,7 +57,7 @@ lint:
 	uv run pylint $(F)
 
 typecheck:
-	uv run basedpyright api actions core stand pdp guardrail \
+	uv run basedpyright api actions core mock_carrier pdp guardrail \
 		scripts tests/unit tests/integration tests/e2e
 
 format:
@@ -74,7 +75,7 @@ migrate:
 	uv run python -m core.db migrate
 
 seed:
-	uv run python -m stand.seed
+	uv run python -m mock_carrier.seed
 
 # Postgres, then the five services below in one tmux session, a pane each:
 # GUARDRAIL_MODEL=0 make up passes the variable on to them.
@@ -89,8 +90,8 @@ down:
 # Each service gets two log levels: LOG_LEVEL for our own lines (structlog,
 # core/logging.py), --log-level for uvicorn's; warning hides its line per
 # HTTP request.
-stand:
-	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory stand.app:build_app --host 127.0.0.1 --port 8100 --log-level warning
+mock-carrier:
+	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory mock_carrier.app:build_app --host 127.0.0.1 --port 8100 --log-level warning
 
 api:
 	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn api.routes:app --host 127.0.0.1 --port 8000 --log-level warning
@@ -105,7 +106,7 @@ guardrail:
 	LOG_LEVEL=$(LOG_LEVEL) uv run uvicorn --factory guardrail.service:build_app --host 127.0.0.1 --port 8300 --log-level warning
 
 snapshot:
-	uv run python -m stand.kb_snapshot
+	uv run python -m mock_carrier.kb_snapshot
 
 # Needs the stack up (make up); the tests start no service themselves.
 e2e:

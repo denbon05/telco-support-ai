@@ -12,7 +12,7 @@ from starlette.applications import Starlette
 
 from actions import server as actions_server
 from core import config
-from stand import app as stand_app
+from mock_carrier import app as mock_carrier_app
 
 
 async def get_from_app(app: Starlette, path: str) -> httpx2.Response:
@@ -28,9 +28,9 @@ async def get_from_app(app: Starlette, path: str) -> httpx2.Response:
     ("build_app", "resource_key"),
     [
         (actions_server.build_app, "actions"),
-        (stand_app.build_app, "crm"),
-        (stand_app.build_app, "billing"),
-        (stand_app.build_app, "kb"),
+        (mock_carrier_app.build_app, "crm"),
+        (mock_carrier_app.build_app, "billing"),
+        (mock_carrier_app.build_app, "kb"),
     ],
 )
 def test_metadata_is_served_where_the_401_link_points(

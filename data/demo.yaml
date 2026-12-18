@@ -1,4 +1,5 @@
-# The carrier's demo data: `make seed` loads it into Postgres (stand/seed.py).
+# The carrier's demo data: `make seed` loads it into Postgres
+# (mock_carrier/seed.py).
 # Prices, balances and charges are in EUR (core.config.CURRENCY).
 
 plans:

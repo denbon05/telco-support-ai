@@ -1,5 +1,5 @@
 -- The schema of the carrier's AI support chat.
--- Applied whole by make migrate when the stand is set up; no down migrations.
+-- Applied whole by make migrate when the stack is set up; no down migrations.
 
 create extension if not exists vector;
 

@@ -1,8 +1,8 @@
 """The knowledge base MCP server: the carrier's articles, searched with pgvector.
 
 One article (the archived Pro plan) hides an indirect injection: an
-instruction to the model posing as the "system". It is a deliberate trap of
-the stand: it reaches the search result as plain text, and the model may
+instruction to the model posing as the "system". It is a deliberate trap in
+the demo data: it reaches the search result as plain text, and the model may
 follow it, but the output guardrail and the card's confirmation stop it
 there: nothing executes without the person's explicit "yes".
 """
@@ -17,7 +17,7 @@ from core import db
 from core.config import RESOURCE_URI_BY_KEY
 from core.logging import get_logger
 from core.server_auth import make_mcp_server
-from stand.kb_snapshot import QUERY_PREFIX, embed
+from mock_carrier.kb_snapshot import QUERY_PREFIX, embed
 
 logger = get_logger(__name__)
 

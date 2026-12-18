@@ -1,4 +1,7 @@
-"""The stand: the issuer, the mocks and the read MCP servers, with real tokens."""
+"""The mock carrier: the issuer, the mocks and the read MCP servers.
+
+The MCP servers get real tokens from the issuer.
+"""
 
 import asyncio
 
@@ -43,9 +46,10 @@ def test_mocks_serve_the_demo_data():
     """The CRM, billing and ticket mocks answer with the demo data."""
     with build_http_client() as http:
         charges_response = http.get(
-            f"{config.STAND_URL}/mock/billing/charges", params={"sub": ANNA_SUB}
+            f"{config.MOCK_CARRIER_URL}/mock/billing/charges",
+            params={"sub": ANNA_SUB},
         )
-        tickets_response = http.get(f"{config.STAND_URL}/mock/tickets")
+        tickets_response = http.get(f"{config.MOCK_CARRIER_URL}/mock/tickets")
 
     assert read_subscriber(ANNA_SUB)["plan"] == BASIC_PLAN
     assert charges_response.json()["charges"]

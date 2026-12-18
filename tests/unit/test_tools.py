@@ -4,7 +4,7 @@ import pytest
 
 from actions import server as actions
 from api.agents.tools import ToolName
-from stand import billing, crm, kb
+from mock_carrier import billing, crm, kb
 
 
 @pytest.mark.parametrize("tool_name", ToolName)

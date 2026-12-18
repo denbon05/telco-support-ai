@@ -11,7 +11,7 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 
 from core.config import RESOURCE_URI_BY_KEY
 from core.server_auth import make_mcp_server
-from stand import store
+from mock_carrier import store
 
 billing = make_mcp_server(
     "billing",

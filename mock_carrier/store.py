@@ -193,7 +193,7 @@ async def apply_plan_change(
 
 
 async def set_daily_quota(sub: str, remaining: int) -> dict:
-    """Set the plan changes the subscriber has left today: a stand command."""
+    """Set the plan changes the subscriber has left today: an admin command."""
     used = max(0, DAILY_PLAN_CHANGE_LIMIT - remaining)
     async with db.transaction() as cursor:
         await cursor.execute(

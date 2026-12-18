@@ -51,8 +51,8 @@ class StubRestMocks:
 
 
 # autouse: every test of this module gets the stub, so none of them can reach
-# the stand's REST mocks and change its data. A test that checks what was sent
-# takes stub_rest_mocks as an argument.
+# the mock carrier's REST mocks and change its data. A test that checks what
+# was sent takes stub_rest_mocks as an argument.
 @pytest.fixture(autouse=True)
 def stub_rest_mocks(monkeypatch) -> StubRestMocks:
     """Replace the REST mocks behind actions.service with a stub."""

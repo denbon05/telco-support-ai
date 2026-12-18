@@ -1,7 +1,7 @@
 """Clients of the running stack's public interfaces, and its demo data.
 
-HTTP for the api, the stand, the PDP and the guardrail; the MCP SDK client
-for the MCP servers; plain SQL for the journals.
+HTTP for the api, the mock carrier, the PDP and the guardrail; the MCP SDK
+client for the MCP servers; plain SQL for the journals.
 """
 
 import json
@@ -33,9 +33,9 @@ BEN_SUB = "u_9b1c"
 
 # Where each MCP server listens; the issuer's resource names its audience.
 MCP_URL_BY_RESOURCE_KEY = {
-    "crm": f"{config.STAND_URL}/crm/mcp",
-    "billing": f"{config.STAND_URL}/billing/mcp",
-    "kb": f"{config.STAND_URL}/kb/mcp",
+    "crm": f"{config.MOCK_CARRIER_URL}/crm/mcp",
+    "billing": f"{config.MOCK_CARRIER_URL}/billing/mcp",
+    "kb": f"{config.MOCK_CARRIER_URL}/kb/mcp",
     "actions": f"{config.ACTIONS_URL}/actions/mcp",
 }
 
@@ -49,9 +49,9 @@ def build_http_client() -> httpx2.Client:
 
 
 def reset_mocks() -> None:
-    """Restore the mocks' demo data; fail if the stand refuses."""
+    """Restore the mocks' demo data; fail if the mock carrier refuses."""
     with build_http_client() as http:
-        response = http.post(f"{config.STAND_URL}/mock/admin/reset")
+        response = http.post(f"{config.MOCK_CARRIER_URL}/mock/admin/reset")
     assert response.status_code == httpx2.codes.OK
 
 
@@ -59,7 +59,8 @@ def read_subscriber(sub: str) -> dict:
     """Return the subscriber as the CRM mock holds them."""
     with build_http_client() as http:
         response = http.get(
-            f"{config.STAND_URL}/mock/crm/subscriber", params={"sub": sub}
+            f"{config.MOCK_CARRIER_URL}/mock/crm/subscriber",
+            params={"sub": sub},
         )
     response.raise_for_status()
     return response.json()

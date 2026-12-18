@@ -12,8 +12,9 @@ from pydantic import TypeAdapter
 class McpErrorCode(IntEnum):
     """JSON-RPC error codes of the action server."""
 
-    # JSON-RPC leaves -32000..-32099 to the server. The stand's read servers
-    # use -32003 for a role refusal, so an action refusal gets its own code.
+    # JSON-RPC leaves -32000..-32099 to the server. The mock carrier's read
+    # servers use -32003 for a role refusal, so an action refusal gets its
+    # own code.
     ACTION_REFUSED = -32002
 
 

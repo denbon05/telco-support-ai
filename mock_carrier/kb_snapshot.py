@@ -1,6 +1,7 @@
 """The knowledge base's vector snapshot, computed ahead of time.
 
-    python -m stand.kb_snapshot     # data/kb/*.md + LM Studio → data/kb/vectors.json
+    python -m mock_carrier.kb_snapshot
+    # data/kb/*.md + LM Studio → data/kb/vectors.json
 
 The embeddings are computed once, when an article changes (the
 text-embedding-embeddinggemma-300m-qat model in LM Studio), and kept in

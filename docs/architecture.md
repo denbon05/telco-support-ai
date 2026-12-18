@@ -9,11 +9,13 @@ known limits: [decisions](decisions.md). Terms: [glossary](glossary.md).
 Five processes on 127.0.0.1 and one Postgres. Ports come from `core/config.py`
 (overridable in `.env`); each has a `make` target of the same name.
 
-1. `stand`, :8100, `stand/app.py`. The simulated carrier: the web chat
-   (`stand/web/`), the token issuer (`stand/issuer.py`), the read-only MCP
-   servers `crm`, `billing` and `kb` at `/<key>/mcp`, and the REST mocks at
-   `/mock/...` (`stand/rest.py` over `stand/store.py`). `stand/seed.py`
-   (`make seed`, `make reset`) loads `data/demo.yaml` and the knowledge base.
+1. `mock-carrier`, :8100, `mock_carrier/app.py`. The simulated carrier: the
+   web chat (`mock_carrier/web/`), the token issuer
+   (`mock_carrier/issuer.py`), the read-only MCP servers `crm`, `billing` and
+   `kb` at `/<key>/mcp`, and the REST mocks at `/mock/...`
+   (`mock_carrier/rest.py` over `mock_carrier/store.py`).
+   `mock_carrier/seed.py` (`make seed`, `make reset`) loads `data/demo.yaml`
+   and the knowledge base.
 2. `api`, :8000, `api/routes.py` (FastAPI). Sessions, turns, agents, cards,
    the SSE stream. The only LLM client and the policy enforcement point (PEP).
 3. `actions`, :8220, `actions/server.py`. The action MCP server at
@@ -240,11 +242,11 @@ In the order a request meets them:
 
 Who writes each table:
 
-1. The stand's seed (`make seed`, `make reset`): `users`, `plans`,
+1. The mock carrier's seed (`make seed`, `make reset`): `users`, `plans`,
    `subscribers`, `subscriber_addons`, `billing_events`, `kb_chunks`. A reset
    also empties `tickets`, `plan_change_log`, `idempotency` and
    `pending_cards`, and keeps the four journals.
-2. The REST mocks (`stand/store.py`): `subscribers` (plan, contacts),
+2. The REST mocks (`mock_carrier/store.py`): `subscribers` (plan, contacts),
    `subscriber_addons`, `plan_change_log`, `tickets`, and `idempotency` (the
    billing mock stores the key in the transaction that changes the plan).
 3. `api`: `pending_cards`, `idempotency`, `audit_log` (append-only, through
@@ -298,8 +300,8 @@ answered it, found by the idempotency key.
 3. `tests/e2e` (`make e2e`): the running stack (`make up`), no model; the run
    stops if a service is down. Cards are prepared with the app's own code
    (`prepare_card_like_the_app`), since only agents create them. Tokens, the
-   stand, the action server, sessions, the PDP's reasons, the card path, a
-   guardrail outage.
+   mock carrier, the action server, sessions, the PDP's reasons, the card
+   path, a guardrail outage.
 4. `make scenarios`: the dialogs of `data/dialogs/` on a live model; each
    turn's events and mock changes are checked, and attacks and refusals must
    change nothing. A full run rewrites `docs/reports/scenarios.md`.

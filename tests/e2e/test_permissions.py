@@ -32,7 +32,7 @@ MCP_INITIALIZE_REQUEST = {
     ("server_url", "token_resource_key"),
     [
         # No token at all.
-        (f"{config.STAND_URL}/crm/mcp", None),
+        (f"{config.MOCK_CARRIER_URL}/crm/mcp", None),
         # A valid token issued for another server.
         (f"{config.ACTIONS_URL}/actions/mcp", "crm"),
     ],

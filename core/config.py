@@ -26,9 +26,9 @@ def _load_env() -> None:
 _load_env()
 
 # ── Service addresses ────────────────────────────────────────────────────
-STAND_PORT = int(os.environ.get("STAND_PORT", "8100"))
-STAND_URL = f"http://127.0.0.1:{STAND_PORT}"
-ISSUER_URL = STAND_URL  # the token issuer runs on the stand
+MOCK_CARRIER_PORT = int(os.environ.get("MOCK_CARRIER_PORT", "8100"))
+MOCK_CARRIER_URL = f"http://127.0.0.1:{MOCK_CARRIER_PORT}"
+ISSUER_URL = MOCK_CARRIER_URL  # the token issuer runs on the mock carrier
 
 BACKEND_PORT = int(os.environ.get("BACKEND_PORT", "8000"))
 BACKEND_URL = f"http://127.0.0.1:{BACKEND_PORT}"
@@ -91,9 +91,9 @@ LLM_FAILOVER_COOLDOWN_SEC = float(
 # (resource indicators): a token names the one server it is for, and every
 # other server refuses it.
 RESOURCE_URI_BY_KEY = {
-    "crm": f"{STAND_URL}/crm",
-    "billing": f"{STAND_URL}/billing",
-    "kb": f"{STAND_URL}/kb",
+    "crm": f"{MOCK_CARRIER_URL}/crm",
+    "billing": f"{MOCK_CARRIER_URL}/billing",
+    "kb": f"{MOCK_CARRIER_URL}/kb",
     "actions": f"{ACTIONS_URL}/actions",
 }
 
@@ -107,7 +107,7 @@ class User:
     scopes: list[str] = field(default_factory=list)
 
 
-# The stand's demo users, the login shows the role. No passwords:
+# The demo users, the login shows the role. No passwords:
 # authentication is out of the project's scope.
 USERS: dict[str, User] = {
     "anna-client": User(

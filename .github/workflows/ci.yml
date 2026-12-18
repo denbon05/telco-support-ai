@@ -74,7 +74,7 @@ jobs:
 
       - name: Start the services
         run: |
-          for service in stand api actions pdp guardrail; do
+          for service in mock-carrier api actions pdp guardrail; do
             nohup make "$service" > "$service.log" 2>&1 &
           done
           for url in \
@@ -91,4 +91,4 @@ jobs:
 
       - name: Service logs
         if: failure()
-        run: tail -n 50 stand.log api.log actions.log pdp.log guardrail.log
+        run: tail -n 50 mock-carrier.log api.log actions.log pdp.log guardrail.log

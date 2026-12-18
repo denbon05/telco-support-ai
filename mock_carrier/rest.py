@@ -2,8 +2,8 @@
 
 The only way to change a subscriber's data: the action server's tools
 (actions/) call these endpoints, and the operator page reads the ticket
-queue. There is no authentication: this is the stand's internal network,
-and the trust boundary is the action server, which checks the JWT.
+queue. There is no authentication: this is the mock carrier's internal
+network, and the trust boundary is the action server, which checks the JWT.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from stand import seed, store
+from mock_carrier import seed, store
 
 
 def _sub_of(request: Request) -> str:

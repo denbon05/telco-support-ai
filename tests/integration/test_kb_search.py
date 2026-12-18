@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from core import db
-from stand import kb
+from mock_carrier import kb
 from tests.integration.pool import await_with_pool
 
 ARTICLES = [

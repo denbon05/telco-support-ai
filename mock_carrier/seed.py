@@ -1,7 +1,7 @@
 """Seed the demo data into Postgres: users, plans, subscribers, add-ons,
 charges and the knowledge base (articles with the snapshot's vectors).
 
-    python -m stand.seed
+    python -m mock_carrier.seed
 
 Refills the domain tables whole, so it can run again at any time: on the
 first start or as `make seed` later.

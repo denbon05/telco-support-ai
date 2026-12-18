@@ -3,7 +3,8 @@
     python -m scripts.write_inspector_catalog anna-client .mcp-inspector.json
 
 Each server gets its own token because the audience differs per server.
-The stand must be running. The file holds tokens, so it stays git-ignored.
+The mock carrier must be running: its issuer signs the tokens. The file holds
+tokens, so it stays git-ignored.
 """
 
 import asyncio

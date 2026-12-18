@@ -57,7 +57,7 @@ target-version = "py312"
 line-length = 80
 
 [tool.ruff.lint.isort]
-known-first-party = ["actions", "api", "core", "guardrail", "pdp", "stand", "tests"]
+known-first-party = ["actions", "api", "core", "guardrail", "mock_carrier", "pdp", "tests"]
 
 # pylint runs only for short names; ruff covers everything else.
 [tool.pylint.main]

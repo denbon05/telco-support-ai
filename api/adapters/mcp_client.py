@@ -26,7 +26,7 @@ from core.logging import get_logger
 
 logger = get_logger(__name__)
 
-# The stand's read servers refuse a role with this code.
+# The mock carrier's read servers refuse a role with this code.
 FORBIDDEN_CODE = -32003
 # The servers' own refusals: a repeat of the call would get the same answer.
 REFUSAL_CODES = frozenset({FORBIDDEN_CODE, McpErrorCode.ACTION_REFUSED})
@@ -77,7 +77,7 @@ class McpPool:
     def _url(self, key: str) -> str:
         if key == "actions":
             return f"{config.ACTIONS_URL}/actions/mcp"
-        return f"{config.STAND_URL}/{key}/mcp"
+        return f"{config.MOCK_CARRIER_URL}/{key}/mcp"
 
     def list_tool_names(self) -> list[str]:
         """Return the names of every tool the connected servers offer, sorted."""
